@@ -1,4 +1,5 @@
-import { assertEquals } from "jsr:@std/assert";
+import { deepStrictEqual as assertEquals } from "node:assert";
+import { test } from "node:test";
 import { constructSlackMessage } from "./constructSlackMessage.ts";
 import { GithubAdapter } from "./GithubAdapter.ts";
 import { PullyData } from "./PullyData.ts";
@@ -35,7 +36,7 @@ const makeAdapter = (): GithubAdapter => ({
   },
 });
 
-Deno.test("slackmoji is included with a space when set", async () => {
+test("slackmoji is included with a space when set", async () => {
   const author: AuthorInfo = {
     githubUsername: "alice",
     firstName: "Alice",
@@ -59,7 +60,7 @@ Deno.test("slackmoji is included with a space when set", async () => {
   assertEquals(result.includes("Alice :wave:~"), true);
 });
 
-Deno.test("no trailing space after author name when slackmoji is undefined", async () => {
+test("no trailing space after author name when slackmoji is undefined", async () => {
   const author: AuthorInfo = {
     githubUsername: "bob",
     firstName: "Bob",
@@ -83,7 +84,7 @@ Deno.test("no trailing space after author name when slackmoji is undefined", asy
   assertEquals(result.includes("by Bob~"), true);
 });
 
-Deno.test("commenter is shown with speech bubble when reviewer only comments", async () => {
+test("commenter is shown with speech bubble when reviewer only comments", async () => {
   const prAuthor: AuthorInfo = { githubUsername: "alice", firstName: "Alice" };
   const reviewer: AuthorInfo = { githubUsername: "bob", firstName: "Bob" };
 
@@ -122,7 +123,7 @@ Deno.test("commenter is shown with speech bubble when reviewer only comments", a
   );
 });
 
-Deno.test("approval takes precedence over comment when reviewer comments then approves", async () => {
+test("approval takes precedence over comment when reviewer comments then approves", async () => {
   const prAuthor: AuthorInfo = { githubUsername: "alice", firstName: "Alice" };
   const reviewer: AuthorInfo = { githubUsername: "bob", firstName: "Bob" };
   const pullyDataWithReviewer: PullyData = { known_authors: [reviewer] };
@@ -165,7 +166,7 @@ Deno.test("approval takes precedence over comment when reviewer comments then ap
   );
 });
 
-Deno.test("approval takes precedence over comment when reviewer approves then comments", async () => {
+test("approval takes precedence over comment when reviewer approves then comments", async () => {
   const prAuthor: AuthorInfo = { githubUsername: "alice", firstName: "Alice" };
   const reviewer: AuthorInfo = { githubUsername: "bob", firstName: "Bob" };
   const pullyDataWithReviewer: PullyData = { known_authors: [reviewer] };
@@ -208,7 +209,7 @@ Deno.test("approval takes precedence over comment when reviewer approves then co
   );
 });
 
-Deno.test("hides review line on closed PR when PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED is set", async () => {
+test("hides review line on closed PR when PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED is set", async () => {
   const prAuthor: AuthorInfo = { githubUsername: "alice", firstName: "Alice" };
   const reviewer: AuthorInfo = { githubUsername: "bob", firstName: "Bob" };
   const pullyDataWithReviewer: PullyData = { known_authors: [reviewer] };
@@ -246,7 +247,7 @@ Deno.test("hides review line on closed PR when PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED
   );
 });
 
-Deno.test("hides review line on merged PR when PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED is set", async () => {
+test("hides review line on merged PR when PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED is set", async () => {
   const prAuthor: AuthorInfo = { githubUsername: "alice", firstName: "Alice" };
   const reviewer: AuthorInfo = { githubUsername: "bob", firstName: "Bob" };
   const pullyDataWithReviewer: PullyData = { known_authors: [reviewer] };
@@ -284,7 +285,7 @@ Deno.test("hides review line on merged PR when PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED
   );
 });
 
-Deno.test("still shows review line on open PR when PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED is set", async () => {
+test("still shows review line on open PR when PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED is set", async () => {
   const prAuthor: AuthorInfo = { githubUsername: "alice", firstName: "Alice" };
   const reviewer: AuthorInfo = { githubUsername: "bob", firstName: "Bob" };
   const pullyDataWithReviewer: PullyData = { known_authors: [reviewer] };
@@ -322,7 +323,7 @@ Deno.test("still shows review line on open PR when PULLY_HIDE_REVIEWS_WHEN_PR_CL
   );
 });
 
-Deno.test("review status is on a second line when PULLY_REVIEW_STATUS_ON_NEW_LINE is set", async () => {
+test("review status is on a second line when PULLY_REVIEW_STATUS_ON_NEW_LINE is set", async () => {
   const prAuthor: AuthorInfo = { githubUsername: "alice", firstName: "Alice" };
   const reviewer: AuthorInfo = { githubUsername: "bob", firstName: "Bob" };
   const pullyDataWithReviewer: PullyData = { known_authors: [reviewer] };

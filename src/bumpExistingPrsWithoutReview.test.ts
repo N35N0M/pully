@@ -1,4 +1,5 @@
-import { assertEquals } from "jsr:@std/assert";
+import { deepStrictEqual as assertEquals } from "node:assert";
+import { test } from "node:test";
 import {
   bumpExistingPrsWithoutReview,
   REMINDER_MESSAGES,
@@ -42,7 +43,7 @@ const makeAdapter = (
   },
 });
 
-Deno.test("skips PR with a WIP title", async () => {
+test("skips PR with a WIP title", async () => {
   let posted = false;
   await bumpExistingPrsWithoutReview(
     pullyData,
@@ -59,16 +60,18 @@ Deno.test("skips PR with a WIP title", async () => {
   assertEquals(posted, false);
 });
 
-Deno.test("skips PR when it has an approval", async () => {
+test("skips PR when it has an approval", async () => {
   let posted = false;
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      getPrReviews: async () => [{
-        author: {},
-        time: new Date(),
-        state: "approved" as ReviewerState,
-      }],
+      getPrReviews: async () => [
+        {
+          author: {},
+          time: new Date(),
+          state: "approved" as ReviewerState,
+        },
+      ],
     }),
     pullyOptions,
     async () => {
@@ -80,16 +83,18 @@ Deno.test("skips PR when it has an approval", async () => {
   assertEquals(posted, false);
 });
 
-Deno.test("skips PR when it has a change request", async () => {
+test("skips PR when it has a change request", async () => {
   let posted = false;
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      getPrReviews: async () => [{
-        author: {},
-        time: new Date(),
-        state: "requested-changes" as ReviewerState,
-      }],
+      getPrReviews: async () => [
+        {
+          author: {},
+          time: new Date(),
+          state: "requested-changes" as ReviewerState,
+        },
+      ],
     }),
     pullyOptions,
     async () => {
@@ -101,7 +106,7 @@ Deno.test("skips PR when it has a change request", async () => {
   assertEquals(posted, false);
 });
 
-Deno.test("skips PR with no existing slack message", async () => {
+test("skips PR with no existing slack message", async () => {
   let posted = false;
   await bumpExistingPrsWithoutReview(
     pullyData,
@@ -118,7 +123,7 @@ Deno.test("skips PR with no existing slack message", async () => {
   assertEquals(posted, false);
 });
 
-Deno.test("skips PR when 5 reminders already sent", async () => {
+test("skips PR when 5 reminders already sent", async () => {
   let posted = false;
   await bumpExistingPrsWithoutReview(
     pullyData,
@@ -141,7 +146,7 @@ Deno.test("skips PR when 5 reminders already sent", async () => {
   assertEquals(posted, false);
 });
 
-Deno.test("sends first reminder when no prior reminders", async () => {
+test("sends first reminder when no prior reminders", async () => {
   let sentMessage = "";
   await bumpExistingPrsWithoutReview(
     pullyData,
@@ -156,13 +161,16 @@ Deno.test("sends first reminder when no prior reminders", async () => {
   assertEquals(sentMessage, REMINDER_MESSAGES[0]());
 });
 
-Deno.test("sends correct unique message based on prior reminder count", async () => {
+test("sends correct unique message based on prior reminder count", async () => {
   let sentMessage = "";
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      getReminderTimestampsForPr:
-        async () => [yesterdayTs, yesterdayTs, yesterdayTs],
+      getReminderTimestampsForPr: async () => [
+        yesterdayTs,
+        yesterdayTs,
+        yesterdayTs,
+      ],
     }),
     pullyOptions,
     async (message) => {
@@ -174,13 +182,17 @@ Deno.test("sends correct unique message based on prior reminder count", async ()
   assertEquals(sentMessage, REMINDER_MESSAGES[3]());
 });
 
-Deno.test("sends fifth (final) reminder after four prior", async () => {
+test("sends fifth (final) reminder after four prior", async () => {
   let sentMessage = "";
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      getReminderTimestampsForPr:
-        async () => [yesterdayTs, yesterdayTs, yesterdayTs, yesterdayTs],
+      getReminderTimestampsForPr: async () => [
+        yesterdayTs,
+        yesterdayTs,
+        yesterdayTs,
+        yesterdayTs,
+      ],
     }),
     pullyOptions,
     async (message) => {
@@ -192,13 +204,14 @@ Deno.test("sends fifth (final) reminder after four prior", async () => {
   assertEquals(sentMessage, REMINDER_MESSAGES[4]());
 });
 
-Deno.test("includes slack mention when review was requested", async () => {
+test("includes slack mention when review was requested", async () => {
   let sentMessage = "";
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      getReviewsRequestedForPr:
-        async () => [{ slackMemberId: "U123", githubUsername: "bob" }],
+      getReviewsRequestedForPr: async () => [
+        { slackMemberId: "U123", githubUsername: "bob" },
+      ],
     }),
     pullyOptions,
     async (message) => {
@@ -210,7 +223,7 @@ Deno.test("includes slack mention when review was requested", async () => {
   assertEquals(sentMessage, REMINDER_MESSAGES[0]("<@U123>"));
 });
 
-Deno.test("stores the reply timestamp after sending", async () => {
+test("stores the reply timestamp after sending", async () => {
   let storedTs = "";
   await bumpExistingPrsWithoutReview(
     pullyData,

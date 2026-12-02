@@ -1,7 +1,8 @@
-import { assertEquals } from "jsr:@std/assert";
+import { deepStrictEqual as assertEquals } from "node:assert";
+import { test } from "node:test";
 import { isTitleDraft } from "./isTitleDraft.ts";
 
-Deno.test("isTitleDraft - WIP prefix variants", () => {
+test("isTitleDraft - WIP prefix variants", () => {
   assertEquals(isTitleDraft("WIP my feature"), true);
   assertEquals(isTitleDraft("WIP - my feature"), true);
   assertEquals(isTitleDraft("WIP: my feature"), true);
@@ -11,7 +12,7 @@ Deno.test("isTitleDraft - WIP prefix variants", () => {
   assertEquals(isTitleDraft("[WIP]: my feature"), true);
 });
 
-Deno.test("isTitleDraft - DRAFT prefix variants", () => {
+test("isTitleDraft - DRAFT prefix variants", () => {
   assertEquals(isTitleDraft("DRAFT my feature"), true);
   assertEquals(isTitleDraft("DRAFT - my feature"), true);
   assertEquals(isTitleDraft("DRAFT: my feature"), true);
@@ -19,7 +20,7 @@ Deno.test("isTitleDraft - DRAFT prefix variants", () => {
   assertEquals(isTitleDraft("[DRAFT] my feature"), true);
 });
 
-Deno.test("isTitleDraft - non-draft titles", () => {
+test("isTitleDraft - non-draft titles", () => {
   assertEquals(isTitleDraft("Add new feature"), false);
   assertEquals(isTitleDraft("Fix bug in parser"), false);
   assertEquals(isTitleDraft("Update dependencies"), false);

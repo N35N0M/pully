@@ -9,8 +9,8 @@ export const deleteRemindersOnSignificantReview = async (
   platformMethods: ReminderMethods,
   deleteMessages: (timestamps: string[]) => Promise<void>,
 ) => {
-  const isSignificant = reviewState === "approved" ||
-    reviewState === "changes_requested";
+  const isSignificant =
+    reviewState === "approved" || reviewState === "changes_requested";
   if (!isSignificant) return;
   const timestamps = await platformMethods.getReminderTimestampsForPr(prNumber);
   await deleteMessages(timestamps);

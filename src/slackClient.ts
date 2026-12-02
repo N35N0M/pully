@@ -8,7 +8,7 @@ const slackPost = (
   fetch(`${SLACK_API}/${endpoint}`, {
     method: "POST",
     headers: {
-      "Authorization": `Bearer ${token}`,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
@@ -20,7 +20,7 @@ export const chatPostMessage = async (
   text: string,
 ): Promise<string | undefined> => {
   const res = await slackPost(token, "chat.postMessage", { channel, text });
-  const data = await res.json() as { ts?: string };
+  const data = (await res.json()) as { ts?: string };
   return data.ts;
 };
 
@@ -36,7 +36,7 @@ export const chatPostMessageInThread = async (
     thread_ts: threadTs,
     reply_broadcast: "true",
   });
-  const data = await res.json() as { ts?: string };
+  const data = (await res.json()) as { ts?: string };
   return data.ts;
 };
 

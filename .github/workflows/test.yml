@@ -13,21 +13,22 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb # v2.0.3
+      - uses: pnpm/action-setup@v4
         with:
-          deno-version-file: .dvmrc
-          cache: true
+          version: 10.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
       - name: Install dependencies
-        run: deno install --frozen
+        run: pnpm install --frozen-lockfile
       - name: Check format
-        run: deno fmt --check
+        run: pnpm format:check
       - name: Build code with tsc for typechecks
-        run: deno task build
+        run: pnpm build
       - name: Package code with rollup for fast CI execution times
-        run: deno task package
-      - name: Format the repackaged package
-        run: deno fmt
+        run: pnpm package
       - name: Run tests
-        run: deno test
+        run: pnpm test
       - name: Check that the prebuilt dist is up-to-date with the src
         run: git diff --exit-code

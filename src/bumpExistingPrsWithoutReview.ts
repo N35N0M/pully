@@ -48,27 +48,36 @@ export const bumpExistingPrsWithoutReview = async (
     );
     if (hasSignificantReview) continue;
 
-    const existingTs = await github_adapter.platform_methods
-      .getExistingMessageTimestamp(prNumber);
+    const existingTs =
+      await github_adapter.platform_methods.getExistingMessageTimestamp(
+        prNumber,
+      );
     if (!existingTs) continue;
 
-    const reminderTimestamps = await github_adapter.platform_methods
-      .getReminderTimestampsForPr(prNumber);
+    const reminderTimestamps =
+      await github_adapter.platform_methods.getReminderTimestampsForPr(
+        prNumber,
+      );
     if (reminderTimestamps.length >= 5) continue;
 
-    const reviewRequests = await github_adapter.platform_methods
-      .getReviewsRequestedForPr(pullyUserConfig, prNumber);
-    const mentions = reviewRequests.length > 0
-      ? reviewRequests.map((r) =>
-        r.slackMemberId
-          ? `<@${r.slackMemberId}>`
-          : r.githubUsername ?? r.firstName ?? "unknown"
-      ).join(", ")
-      : undefined;
+    const reviewRequests =
+      await github_adapter.platform_methods.getReviewsRequestedForPr(
+        pullyUserConfig,
+        prNumber,
+      );
+    const mentions =
+      reviewRequests.length > 0
+        ? reviewRequests
+            .map((r) =>
+              r.slackMemberId
+                ? `<@${r.slackMemberId}>`
+                : (r.githubUsername ?? r.firstName ?? "unknown"),
+            )
+            .join(", ")
+        : undefined;
 
-    const reminderMessage = REMINDER_MESSAGES[reminderTimestamps.length](
-      mentions,
-    );
+    const reminderMessage =
+      REMINDER_MESSAGES[reminderTimestamps.length](mentions);
 
     const replyTs = await postReply(reminderMessage, existingTs);
     if (replyTs) {

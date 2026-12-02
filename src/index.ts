@@ -53,8 +53,8 @@ const postToSlack = async (
   const postingInitialDraftsRequested =
     core.getInput("POST_INITIAL_DRAFT") !== "";
 
-  let existingMessageTimestamp: string | undefined = await githubAdapter
-    .platform_methods.getExistingMessageTimestamp(prNumber);
+  let existingMessageTimestamp: string | undefined =
+    await githubAdapter.platform_methods.getExistingMessageTimestamp(prNumber);
 
   // Well, initial for Pully anyway.
   const isInitialDraft = isDraft && existingMessageTimestamp === undefined;
@@ -314,8 +314,10 @@ const handlePullRequestClosed = async (
     pully_options,
   );
 
-  const reminderTimestamps = await github_adapter.platform_methods
-    .getReminderTimestampsForPr(payload.pull_request.number);
+  const reminderTimestamps =
+    await github_adapter.platform_methods.getReminderTimestampsForPr(
+      payload.pull_request.number,
+    );
   await deleteSlackMessages(reminderTimestamps, pully_options);
   await github_adapter.platform_methods.clearReminderTimestampsForPr(
     payload.pull_request.number,
@@ -327,11 +329,16 @@ export interface PlatformMethods {
    * Ask the Git platform:
    * List all reviews already submitted for the PR number
    */
-  getPrReviews: (pullyRepoCache: PullyData, prNumber: number) => Promise<{
-    author: AuthorInfo;
-    time: Date;
-    state: ReviewerState;
-  }[]>;
+  getPrReviews: (
+    pullyRepoCache: PullyData,
+    prNumber: number,
+  ) => Promise<
+    {
+      author: AuthorInfo;
+      time: Date;
+      state: ReviewerState;
+    }[]
+  >;
 
   /**
    * Ask the Git platform:
@@ -385,8 +392,8 @@ const main = () => {
 
   // Environment variables
   // TODO: Make sure not to require github if we are actually making this vendor-agnostic at some point..
-  const GITHUB_REPOSITORY_OWNER = github.context.payload.repository?.owner
-    .login;
+  const GITHUB_REPOSITORY_OWNER =
+    github.context.payload.repository?.owner.login;
   const GITHUB_REPOSITORY = github.context.payload.repository?.name;
   const GITHUB_TOKEN = core.getInput("GITHUB_TOKEN");
 
@@ -496,8 +503,7 @@ const main = () => {
         const octokit = new Octokit({ auth: GITHUB_TOKEN });
         const pullybranch = "pullystate";
 
-        const messagePath =
-          `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
+        const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
         try {
           const pullyStateRaw = await octokit.request(
             "GET /repos/{owner}/{repo}/contents/{path}",
@@ -573,8 +579,7 @@ const main = () => {
         }
 
         // Todo consolidate message path in the github interface
-        const messagePath =
-          `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
+        const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
         octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", {
           owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
           repo: githubAdapter.GITHUB_REPOSITORY,
@@ -596,8 +601,7 @@ const main = () => {
       addReminderTimestampForPr: async (prNumber, timestamp) => {
         const octokit = new Octokit({ auth: GITHUB_TOKEN });
         const pullybranch = "pullystate";
-        const messagePath =
-          `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
+        const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
 
         const fileResponse = await octokit.request(
           "GET /repos/{owner}/{repo}/contents/{path}",
@@ -625,13 +629,15 @@ const main = () => {
           branch: `refs/heads/${pullybranch}`,
           message: "Pully state update - reminder timestamp",
           committer: { name: "Pully", email: "kris@bitheim.no" },
-          content: btoa(JSON.stringify({
-            ...currentContent,
-            reminderTimestamps: [
-              ...(currentContent.reminderTimestamps ?? []),
-              timestamp,
-            ],
-          })),
+          content: btoa(
+            JSON.stringify({
+              ...currentContent,
+              reminderTimestamps: [
+                ...(currentContent.reminderTimestamps ?? []),
+                timestamp,
+              ],
+            }),
+          ),
           sha,
           headers: { "X-GitHub-Api-Version": "2022-11-28" },
         });
@@ -639,8 +645,7 @@ const main = () => {
       getReminderTimestampsForPr: async (prNumber) => {
         const octokit = new Octokit({ auth: GITHUB_TOKEN });
         const pullybranch = "pullystate";
-        const messagePath =
-          `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
+        const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
         try {
           const fileResponse = await octokit.request(
             "GET /repos/{owner}/{repo}/contents/{path}",
@@ -667,8 +672,7 @@ const main = () => {
       clearReminderTimestampsForPr: async (prNumber) => {
         const octokit = new Octokit({ auth: GITHUB_TOKEN });
         const pullybranch = "pullystate";
-        const messagePath =
-          `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
+        const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
         const fileResponse = await octokit.request(
           "GET /repos/{owner}/{repo}/contents/{path}",
           {
