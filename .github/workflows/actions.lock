@@ -7,7 +7,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'github/gh-actions-lock@verify/v0.5.1'
     '.github/workflows/pully.yml':
-        - 'n35n0m/pully@b0efb3a9a2d66e4ae07be3d19ec2bc1823cabd72'
+        - 'n35n0m/pully@main'
     '.github/workflows/release.yml':
         - 'actions/checkout@v4.4.0'
         - 'pnpm/setup@v3.2.0'
@@ -35,9 +35,9 @@ dependencies:
         commit: 'sha1-5fa07d19c267d19e29f4341f10fdf7f516375038'
         owner_id: 9919
         repo_id: 1217640442
-    'n35n0m/pully@b0efb3a9a2d66e4ae07be3d19ec2bc1823cabd72':
-        ref: 'convert-to-pnpm-and-node'
-        commit: 'sha1-b0efb3a9a2d66e4ae07be3d19ec2bc1823cabd72'
+    'n35n0m/pully@main':
+        ref: 'main'
+        commit: 'sha1-14e5df26d3c2b52d286285925c5a4f82880653d6'
         owner_id: 10604103
         repo_id: 1037914071
     'pnpm/setup@v3.2.0':
