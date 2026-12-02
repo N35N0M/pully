@@ -50,10 +50,7 @@ export const constructSlackMessage = async (
   }
 
   // TODO: need to figure out how to keep '>' in the text without breaking the slack post link
-  let prDescription = `${prTitle.replaceAll(
-    ">",
-    "",
-  )} (#${prNumber}) ${linediff} by ${authorToUse}${
+  let prDescription = `${prTitle.replaceAll(">", "")} (#${prNumber}) ${linediff} by ${authorToUse}${
     author.slackmoji ? ` ${author.slackmoji}` : ""
   }`;
 
@@ -68,11 +65,10 @@ export const constructSlackMessage = async (
     prNumber,
   );
 
-  const reviewRequests =
-    await github_adapter.platform_methods.getReviewsRequestedForPr(
-      pullyRepodataCache,
-      prNumber,
-    );
+  const reviewRequests = await github_adapter.platform_methods.getReviewsRequestedForPr(
+    pullyRepodataCache,
+    prNumber,
+  );
 
   const reviews: Reviewers = {};
 
@@ -99,8 +95,7 @@ export const constructSlackMessage = async (
       const existing = reviews[review.author.githubUsername];
       if (
         !existing ||
-        (reviewStatePriority(review.state) >=
-          reviewStatePriority(existing.state) &&
+        (reviewStatePriority(review.state) >= reviewStatePriority(existing.state) &&
           existing.timestamp < timestamp)
       ) {
         reviews[review.author.githubUsername] = {
@@ -117,10 +112,7 @@ export const constructSlackMessage = async (
   const commenters = new Set();
 
   for (const [reviewer, state] of Object.entries(reviews)) {
-    const reviewerData = getAuthorInfoFromGithubLogin(
-      pullyRepodataCache.known_authors,
-      reviewer,
-    );
+    const reviewerData = getAuthorInfoFromGithubLogin(pullyRepodataCache.known_authors, reviewer);
     switch (state.state) {
       case "approved":
         approvers.add(
@@ -154,30 +146,25 @@ export const constructSlackMessage = async (
   }
 
   const prIsClosed = prState === "closed" || prState === "merged";
-  const hideReviews =
-    prIsClosed && pully_options.PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED;
+  const hideReviews = prIsClosed && pully_options.PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED;
 
   let reviewStatusText = "";
   if (!hideReviews && approvers.size !== 0) {
-    reviewStatusText +=
-      " | :github-approve: " + Array.from(approvers).join(", ");
+    reviewStatusText += " | :github-approve: " + Array.from(approvers).join(", ");
   }
 
   if (!hideReviews && prState === "open") {
     if (change_requesters.size !== 0) {
       reviewStatusText +=
-        " | :github-changes-requested: " +
-        Array.from(change_requesters).join(", ");
+        " | :github-changes-requested: " + Array.from(change_requesters).join(", ");
     }
 
     if (commenters.size !== 0) {
-      reviewStatusText +=
-        " | :speech_balloon: " + Array.from(commenters).join(", ");
+      reviewStatusText += " | :speech_balloon: " + Array.from(commenters).join(", ");
     }
 
     if (review_requests.size !== 0) {
-      reviewStatusText +=
-        " | :code-review: " + Array.from(review_requests).join(", ");
+      reviewStatusText += " | :code-review: " + Array.from(review_requests).join(", ");
     }
   }
 
@@ -185,10 +172,7 @@ export const constructSlackMessage = async (
   // but it is what varies, so it should be good enough
 
   // Now we can construct the entire string...
-  let leftHandSideText = `${generateSlackLink(
-    prUrl,
-    repoNameFormatted,
-  )} ${prDescription}`;
+  let leftHandSideText = `${generateSlackLink(prUrl, repoNameFormatted)} ${prDescription}`;
 
   // Strikethrough
   if (prState === "closed" || prState === "merged") {
@@ -197,9 +181,7 @@ export const constructSlackMessage = async (
 
   const slackMessage =
     reviewStatusText && pully_options.PULLY_REVIEW_STATUS_ON_NEW_LINE
-      ? `${prStatusSlackmoji} ${leftHandSideText}\n${reviewStatusText.slice(
-          " | ".length,
-        )}`
+      ? `${prStatusSlackmoji} ${leftHandSideText}\n${reviewStatusText.slice(" | ".length)}`
       : `${prStatusSlackmoji} ${leftHandSideText}${reviewStatusText}`;
 
   return slackMessage;

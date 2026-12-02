@@ -1,9 +1,6 @@
 import { deepStrictEqual as assertEquals } from "node:assert";
 import { test } from "node:test";
-import {
-  bumpExistingPrsWithoutReview,
-  REMINDER_MESSAGES,
-} from "./bumpExistingPrsWithoutReview.ts";
+import { bumpExistingPrsWithoutReview, REMINDER_MESSAGES } from "./bumpExistingPrsWithoutReview.ts";
 import { GithubAdapter } from "./GithubAdapter.ts";
 import { PullyData } from "./PullyData.ts";
 import { PullyOptions } from "./PullyOptions.ts";
@@ -148,15 +145,10 @@ test("skips PR when 5 reminders already sent", async () => {
 
 test("sends first reminder when no prior reminders", async () => {
   let sentMessage = "";
-  await bumpExistingPrsWithoutReview(
-    pullyData,
-    makeAdapter(),
-    pullyOptions,
-    async (message) => {
-      sentMessage = message;
-      return "reply.ts";
-    },
-  );
+  await bumpExistingPrsWithoutReview(pullyData, makeAdapter(), pullyOptions, async (message) => {
+    sentMessage = message;
+    return "reply.ts";
+  });
 
   assertEquals(sentMessage, REMINDER_MESSAGES[0]());
 });
@@ -166,11 +158,7 @@ test("sends correct unique message based on prior reminder count", async () => {
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      getReminderTimestampsForPr: async () => [
-        yesterdayTs,
-        yesterdayTs,
-        yesterdayTs,
-      ],
+      getReminderTimestampsForPr: async () => [yesterdayTs, yesterdayTs, yesterdayTs],
     }),
     pullyOptions,
     async (message) => {
@@ -187,12 +175,7 @@ test("sends fifth (final) reminder after four prior", async () => {
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      getReminderTimestampsForPr: async () => [
-        yesterdayTs,
-        yesterdayTs,
-        yesterdayTs,
-        yesterdayTs,
-      ],
+      getReminderTimestampsForPr: async () => [yesterdayTs, yesterdayTs, yesterdayTs, yesterdayTs],
     }),
     pullyOptions,
     async (message) => {
@@ -209,9 +192,7 @@ test("includes slack mention when review was requested", async () => {
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      getReviewsRequestedForPr: async () => [
-        { slackMemberId: "U123", githubUsername: "bob" },
-      ],
+      getReviewsRequestedForPr: async () => [{ slackMemberId: "U123", githubUsername: "bob" }],
     }),
     pullyOptions,
     async (message) => {

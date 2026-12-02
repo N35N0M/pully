@@ -1,10 +1,6 @@
 const SLACK_API = "https://slack.com/api";
 
-const slackPost = (
-  token: string,
-  endpoint: string,
-  body: Record<string, string>,
-) =>
+const slackPost = (token: string, endpoint: string, body: Record<string, string>) =>
   fetch(`${SLACK_API}/${endpoint}`, {
     method: "POST",
     headers: {
@@ -47,8 +43,5 @@ export const chatUpdate = (
   text: string,
 ): Promise<Response> => slackPost(token, "chat.update", { channel, ts, text });
 
-export const chatDelete = (
-  token: string,
-  channel: string,
-  ts: string,
-): Promise<Response> => slackPost(token, "chat.delete", { channel, ts });
+export const chatDelete = (token: string, channel: string, ts: string): Promise<Response> =>
+  slackPost(token, "chat.delete", { channel, ts });

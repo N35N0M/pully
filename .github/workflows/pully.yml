@@ -1,17 +1,18 @@
 # Dogfooding
 on:
   pull_request_target:
-    types: [
-      opened,
-      reopened,
-      closed,
-      edited,
-      review_requested,
-      ready_for_review,
-      auto_merge_enabled,
-      auto_merge_disabled,
-      converted_to_draft,
-    ]
+    types:
+      [
+        opened,
+        reopened,
+        closed,
+        edited,
+        review_requested,
+        ready_for_review,
+        auto_merge_enabled,
+        auto_merge_disabled,
+        converted_to_draft,
+      ]
   pull_request_review:
     types: [submitted]
   schedule:
