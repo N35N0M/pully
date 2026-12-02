@@ -2,6 +2,17 @@
   "name": "pully",
   "version": "2.0.2",
   "description": "A CI job that reports one-per-PR status messages to a slack channel, oneliner, constantly updated.",
+  "keywords": [],
+  "homepage": "https://github.com/N35N0M/pully#readme",
+  "bugs": {
+    "url": "https://github.com/N35N0M/pully/issues"
+  },
+  "license": "ISC",
+  "author": "",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/N35N0M/pully.git"
+  },
   "type": "module",
   "exports": {
     ".": "./dist/index.js"
@@ -9,28 +20,30 @@
   "scripts": {
     "build": "tsc",
     "package": "rolldown --config rollup.config.ts",
-    "package:watch": "rolldown --config rollup.config.ts --watch"
+    "package:watch": "rolldown --config rollup.config.ts --watch",
+    "test": "tsx --test src/*.test.ts",
+    "format": "oxfmt --write \"src/**/*.ts\" \"*.{json,ts,yml,yaml,md}\" \".github/**/*.yml\"",
+    "format:check": "oxfmt --check \"src/**/*.ts\" \"*.{json,ts,yml,yaml,md}\" \".github/**/*.yml\""
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/N35N0M/pully.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/N35N0M/pully/issues"
-  },
-  "homepage": "https://github.com/N35N0M/pully#readme",
   "dependencies": {
     "@actions/core": "^1.11.1",
     "@actions/github": "^6.0.1",
-    "octokit": "^5.0.3",
-    "rolldown": "^1.0.0-rc.10",
+    "octokit": "5.0.3",
+    "rolldown": "1.0.0-rc.10",
     "typescript": "^6.0.3"
   },
   "devDependencies": {
     "@octokit/webhooks-types": "^7.6.1",
-    "@types/node": "^24.2.1"
-  }
+    "@types/node": "^24.2.1",
+    "oxfmt": "^0.81.0",
+    "tsx": "^4.20.5"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^24.4.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.25.1"
 }

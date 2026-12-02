@@ -12,12 +12,13 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: pnpm/setup@v3.2.0
         with:
-          node-version: lts/*
-      - run: npx semantic-release
+          cache: true
+          require-lockfile: true
+      - run: pnpm dlx semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

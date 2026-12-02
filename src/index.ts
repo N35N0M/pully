@@ -13,12 +13,7 @@ import type {
   PullRequestReviewRequestedEvent,
   PullRequestReviewSubmittedEvent,
 } from "@octokit/webhooks-types";
-import {
-  chatDelete,
-  chatPostMessage,
-  chatPostMessageInThread,
-  chatUpdate,
-} from "./slackClient.ts";
+import { chatDelete, chatPostMessage, chatPostMessageInThread, chatUpdate } from "./slackClient.ts";
 import assert from "node:assert";
 import { Octokit, RequestError } from "octokit";
 import * as core from "@actions/core";
@@ -50,11 +45,10 @@ const postToSlack = async (
   githubAdapter: GithubAdapter,
   pullyOptions: PullyOptions,
 ) => {
-  const postingInitialDraftsRequested =
-    core.getInput("POST_INITIAL_DRAFT") !== "";
+  const postingInitialDraftsRequested = core.getInput("POST_INITIAL_DRAFT") !== "";
 
-  let existingMessageTimestamp: string | undefined = await githubAdapter
-    .platform_methods.getExistingMessageTimestamp(prNumber);
+  let existingMessageTimestamp: string | undefined =
+    await githubAdapter.platform_methods.getExistingMessageTimestamp(prNumber);
 
   // Well, initial for Pully anyway.
   const isInitialDraft = isDraft && existingMessageTimestamp === undefined;
@@ -76,10 +70,7 @@ const postToSlack = async (
       slackMessageContent,
     );
     if (ts) {
-      await githubAdapter.platform_methods.updateSlackMessageTimestampForPr(
-        prNumber,
-        ts,
-      );
+      await githubAdapter.platform_methods.updateSlackMessageTimestampForPr(prNumber, ts);
     }
   }
 };
@@ -145,12 +136,7 @@ const handlePullRequestReviewRequested = async (
   github_adapter: GithubAdapter,
   pully_options: PullyOptions,
 ) => {
-  handlePullRequestGeneric(
-    pullyUserConfig,
-    payload,
-    github_adapter,
-    pully_options,
-  );
+  handlePullRequestGeneric(pullyUserConfig, payload, github_adapter, pully_options);
 };
 
 const handlePullRequestGeneric = async (
@@ -161,10 +147,7 @@ const handlePullRequestGeneric = async (
 ) => {
   const prData = payload.pull_request;
 
-  const author = getAuthorInfoFromGithubLogin(
-    pullyUserConfig.known_authors,
-    prData.user.login,
-  );
+  const author = getAuthorInfoFromGithubLogin(pullyUserConfig.known_authors, prData.user.login);
 
   let prStatus: PrState = prData.state;
 
@@ -206,15 +189,8 @@ const handlePullRequestOpened = async (
   github_adapter: GithubAdapter,
   pully_options: PullyOptions,
 ) => {
-  core.info(
-    `Received a pull request open event for #${payload.pull_request.url}`,
-  );
-  await handlePullRequestGeneric(
-    pullyUserConfig,
-    payload,
-    github_adapter,
-    pully_options,
-  );
+  core.info(`Received a pull request open event for #${payload.pull_request.url}`);
+  await handlePullRequestGeneric(pullyUserConfig, payload, github_adapter, pully_options);
 };
 
 const handlePullRequestReopened = async (
@@ -223,15 +199,8 @@ const handlePullRequestReopened = async (
   github_adapter: GithubAdapter,
   pully_options: PullyOptions,
 ) => {
-  core.info(
-    `Received a pull request reopened event for #${payload.pull_request.url}`,
-  );
-  await handlePullRequestGeneric(
-    pullyUserConfig,
-    payload,
-    github_adapter,
-    pully_options,
-  );
+  core.info(`Received a pull request reopened event for #${payload.pull_request.url}`);
+  await handlePullRequestGeneric(pullyUserConfig, payload, github_adapter, pully_options);
 };
 
 const handlePullRequestEdited = async (
@@ -240,15 +209,8 @@ const handlePullRequestEdited = async (
   github_adapter: GithubAdapter,
   pully_options: PullyOptions,
 ) => {
-  core.info(
-    `Received a pull request edited event for #${payload.pull_request.url}`,
-  );
-  await handlePullRequestGeneric(
-    pullyUserConfig,
-    payload,
-    github_adapter,
-    pully_options,
-  );
+  core.info(`Received a pull request edited event for #${payload.pull_request.url}`);
+  await handlePullRequestGeneric(pullyUserConfig, payload, github_adapter, pully_options);
 };
 
 const handlePullRequestConvertedToDraft = async (
@@ -257,15 +219,8 @@ const handlePullRequestConvertedToDraft = async (
   github_adapter: GithubAdapter,
   pully_options: PullyOptions,
 ) => {
-  core.info(
-    `Received a pull request converted to draft event for #${payload.pull_request.url}`,
-  );
-  await handlePullRequestGeneric(
-    pullyUserConfig,
-    payload,
-    github_adapter,
-    pully_options,
-  );
+  core.info(`Received a pull request converted to draft event for #${payload.pull_request.url}`);
+  await handlePullRequestGeneric(pullyUserConfig, payload, github_adapter, pully_options);
 };
 
 const handlePullRequestReadyForReview = async (
@@ -274,27 +229,13 @@ const handlePullRequestReadyForReview = async (
   github_adapter: GithubAdapter,
   pully_options: PullyOptions,
 ) => {
-  core.info(
-    `Received a pull request ready for review event for #${payload.pull_request.url}`,
-  );
-  await handlePullRequestGeneric(
-    pullyUserConfig,
-    payload,
-    github_adapter,
-    pully_options,
-  );
+  core.info(`Received a pull request ready for review event for #${payload.pull_request.url}`);
+  await handlePullRequestGeneric(pullyUserConfig, payload, github_adapter, pully_options);
 };
 
-const deleteSlackMessages = async (
-  timestamps: string[],
-  pullyOptions: PullyOptions,
-) => {
+const deleteSlackMessages = async (timestamps: string[], pullyOptions: PullyOptions) => {
   for (const ts of timestamps) {
-    await chatDelete(
-      pullyOptions.PULLY_SLACK_TOKEN,
-      pullyOptions.PULLY_SLACK_CHANNEL,
-      ts,
-    );
+    await chatDelete(pullyOptions.PULLY_SLACK_TOKEN, pullyOptions.PULLY_SLACK_CHANNEL, ts);
   }
 };
 
@@ -304,22 +245,14 @@ const handlePullRequestClosed = async (
   github_adapter: GithubAdapter,
   pully_options: PullyOptions,
 ) => {
-  core.info(
-    `Received a pull request closed event for ${payload.pull_request.url}`,
-  );
-  await handlePullRequestGeneric(
-    pullyUserConfig,
-    payload,
-    github_adapter,
-    pully_options,
-  );
+  core.info(`Received a pull request closed event for ${payload.pull_request.url}`);
+  await handlePullRequestGeneric(pullyUserConfig, payload, github_adapter, pully_options);
 
-  const reminderTimestamps = await github_adapter.platform_methods
-    .getReminderTimestampsForPr(payload.pull_request.number);
-  await deleteSlackMessages(reminderTimestamps, pully_options);
-  await github_adapter.platform_methods.clearReminderTimestampsForPr(
+  const reminderTimestamps = await github_adapter.platform_methods.getReminderTimestampsForPr(
     payload.pull_request.number,
   );
+  await deleteSlackMessages(reminderTimestamps, pully_options);
+  await github_adapter.platform_methods.clearReminderTimestampsForPr(payload.pull_request.number);
 };
 
 export interface PlatformMethods {
@@ -327,11 +260,16 @@ export interface PlatformMethods {
    * Ask the Git platform:
    * List all reviews already submitted for the PR number
    */
-  getPrReviews: (pullyRepoCache: PullyData, prNumber: number) => Promise<{
-    author: AuthorInfo;
-    time: Date;
-    state: ReviewerState;
-  }[]>;
+  getPrReviews: (
+    pullyRepoCache: PullyData,
+    prNumber: number,
+  ) => Promise<
+    {
+      author: AuthorInfo;
+      time: Date;
+      state: ReviewerState;
+    }[]
+  >;
 
   /**
    * Ask the Git platform:
@@ -340,10 +278,7 @@ export interface PlatformMethods {
    * Meaning: if the author requested a review from a user, and a user SINCE has provided a review,
    * they shall not be listed here
    */
-  getReviewsRequestedForPr: (
-    pullyRepoCache: PullyData,
-    prNumber: number,
-  ) => Promise<AuthorInfo[]>;
+  getReviewsRequestedForPr: (pullyRepoCache: PullyData, prNumber: number) => Promise<AuthorInfo[]>;
 
   /**
    * Gets the existing slack message timestamp for a given PR. This is slack's mechanism for updating existing messages.
@@ -351,19 +286,11 @@ export interface PlatformMethods {
    * If undefined, we havent posted to slack about this PR yet.
    * If defined, we have posted to slack regarding this PR and this is the message timestamp related to it.
    */
-  getExistingMessageTimestamp: (
-    prNumber: number,
-  ) => Promise<string | undefined>;
+  getExistingMessageTimestamp: (prNumber: number) => Promise<string | undefined>;
 
-  updateSlackMessageTimestampForPr: (
-    prNumber: number,
-    timestamp: string,
-  ) => Promise<undefined>;
+  updateSlackMessageTimestampForPr: (prNumber: number, timestamp: string) => Promise<undefined>;
 
-  addReminderTimestampForPr: (
-    prNumber: number,
-    timestamp: string,
-  ) => Promise<void>;
+  addReminderTimestampForPr: (prNumber: number, timestamp: string) => Promise<void>;
 
   getReminderTimestampsForPr: (prNumber: number) => Promise<string[]>;
 
@@ -385,8 +312,7 @@ const main = () => {
 
   // Environment variables
   // TODO: Make sure not to require github if we are actually making this vendor-agnostic at some point..
-  const GITHUB_REPOSITORY_OWNER = github.context.payload.repository?.owner
-    .login;
+  const GITHUB_REPOSITORY_OWNER = github.context.payload.repository?.owner.login;
   const GITHUB_REPOSITORY = github.context.payload.repository?.name;
   const GITHUB_TOKEN = core.getInput("GITHUB_TOKEN");
 
@@ -405,10 +331,7 @@ const main = () => {
 
   const PULLY_SLACK_TOKEN = core.getInput("PULLY_SLACK_TOKEN");
   const PULLY_SLACK_CHANNEL = core.getInput("PULLY_SLACK_CHANNEL");
-  assert(
-    !!PULLY_SLACK_TOKEN,
-    "PULLY_SLACK_TOKEN was not defined in the environment",
-  );
+  assert(!!PULLY_SLACK_TOKEN, "PULLY_SLACK_TOKEN was not defined in the environment");
   assert(
     !!PULLY_SLACK_CHANNEL,
     "PULLY_SLACK_CHANNEL (the slack channel id) was not defined in the environment",
@@ -419,10 +342,8 @@ const main = () => {
     PULLY_SLACK_TOKEN: PULLY_SLACK_TOKEN,
     PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE:
       core.getInput("PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE") !== "",
-    PULLY_REVIEW_STATUS_ON_NEW_LINE:
-      core.getInput("PULLY_REVIEW_STATUS_ON_NEW_LINE") !== "",
-    PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED:
-      core.getInput("PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED") !== "",
+    PULLY_REVIEW_STATUS_ON_NEW_LINE: core.getInput("PULLY_REVIEW_STATUS_ON_NEW_LINE") !== "",
+    PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED: core.getInput("PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED") !== "",
   };
 
   const githubAdapter: GithubAdapter = {
@@ -446,10 +367,7 @@ const main = () => {
         );
 
         return reviewRequests.data.users.map((value) => {
-          return getAuthorInfoFromGithubLogin(
-            pullyData.known_authors,
-            value.login,
-          );
+          return getAuthorInfoFromGithubLogin(pullyData.known_authors, value.login);
         });
       },
       getPrReviews: async (pullyData, prNumber) => {
@@ -482,10 +400,7 @@ const main = () => {
           }
 
           return {
-            author: getAuthorInfoFromGithubLogin(
-              pullyData.known_authors,
-              value.user!.login,
-            ),
+            author: getAuthorInfoFromGithubLogin(pullyData.known_authors, value.user!.login),
             time: new Date(value.submitted_at ?? 0),
             state: reviewType,
           };
@@ -496,18 +411,14 @@ const main = () => {
         const octokit = new Octokit({ auth: GITHUB_TOKEN });
         const pullybranch = "pullystate";
 
-        const messagePath =
-          `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
+        const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
         try {
-          const pullyStateRaw = await octokit.request(
-            "GET /repos/{owner}/{repo}/contents/{path}",
-            {
-              repo: githubAdapter.GITHUB_REPOSITORY,
-              owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
-              path: messagePath,
-              ref: `refs/heads/${pullybranch}`,
-            },
-          );
+          const pullyStateRaw = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", {
+            repo: githubAdapter.GITHUB_REPOSITORY,
+            owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
+            path: messagePath,
+            ref: `refs/heads/${pullybranch}`,
+          });
 
           const timestampFile: { timestamp: string } = JSON.parse(
             // @ts-expect-error need to assert that this is file somehow
@@ -526,14 +437,11 @@ const main = () => {
 
         core.info("Check that orphan branch .pullystate exists first...");
         try {
-          const response = await octokit.request(
-            "GET /repos/{owner}/{repo}/commits/{branch}",
-            {
-              owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
-              repo: githubAdapter.GITHUB_REPOSITORY,
-              branch: `refs/heads/${pullybranch}`,
-            },
-          );
+          const response = await octokit.request("GET /repos/{owner}/{repo}/commits/{branch}", {
+            owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
+            repo: githubAdapter.GITHUB_REPOSITORY,
+            branch: `refs/heads/${pullybranch}`,
+          });
           core.info("Assuming that pullystate exists...");
           core.info(`${response}`);
         } catch (e: unknown) {
@@ -547,16 +455,13 @@ const main = () => {
 
             // Solution from https://github.com/orgs/community/discussions/24699#discussioncomment-3245102
             const SHA1_EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-            const res = await octokit.request(
-              "POST /repos/{owner}/{repo}/git/commits",
-              {
-                owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
-                repo: githubAdapter.GITHUB_REPOSITORY,
-                message: "orp branch initial commit",
-                tree: SHA1_EMPTY_TREE,
-                parents: [],
-              },
-            );
+            const res = await octokit.request("POST /repos/{owner}/{repo}/git/commits", {
+              owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
+              repo: githubAdapter.GITHUB_REPOSITORY,
+              message: "orp branch initial commit",
+              tree: SHA1_EMPTY_TREE,
+              parents: [],
+            });
             await octokit.request("POST /repos/{owner}/{repo}/git/refs", {
               owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
               repo: githubAdapter.GITHUB_REPOSITORY,
@@ -573,8 +478,7 @@ const main = () => {
         }
 
         // Todo consolidate message path in the github interface
-        const messagePath =
-          `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
+        const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
         octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", {
           owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
           repo: githubAdapter.GITHUB_REPOSITORY,
@@ -596,18 +500,14 @@ const main = () => {
       addReminderTimestampForPr: async (prNumber, timestamp) => {
         const octokit = new Octokit({ auth: GITHUB_TOKEN });
         const pullybranch = "pullystate";
-        const messagePath =
-          `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
+        const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
 
-        const fileResponse = await octokit.request(
-          "GET /repos/{owner}/{repo}/contents/{path}",
-          {
-            repo: githubAdapter.GITHUB_REPOSITORY,
-            owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
-            path: messagePath,
-            ref: `refs/heads/${pullybranch}`,
-          },
-        );
+        const fileResponse = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", {
+          repo: githubAdapter.GITHUB_REPOSITORY,
+          owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
+          path: messagePath,
+          ref: `refs/heads/${pullybranch}`,
+        });
 
         // @ts-expect-error need to assert that this is a file somehow
         const uncheckedContent = fileResponse.data.content;
@@ -625,13 +525,12 @@ const main = () => {
           branch: `refs/heads/${pullybranch}`,
           message: "Pully state update - reminder timestamp",
           committer: { name: "Pully", email: "kris@bitheim.no" },
-          content: btoa(JSON.stringify({
-            ...currentContent,
-            reminderTimestamps: [
-              ...(currentContent.reminderTimestamps ?? []),
-              timestamp,
-            ],
-          })),
+          content: btoa(
+            JSON.stringify({
+              ...currentContent,
+              reminderTimestamps: [...(currentContent.reminderTimestamps ?? []), timestamp],
+            }),
+          ),
           sha,
           headers: { "X-GitHub-Api-Version": "2022-11-28" },
         });
@@ -639,45 +538,33 @@ const main = () => {
       getReminderTimestampsForPr: async (prNumber) => {
         const octokit = new Octokit({ auth: GITHUB_TOKEN });
         const pullybranch = "pullystate";
-        const messagePath =
-          `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
+        const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
         try {
-          const fileResponse = await octokit.request(
-            "GET /repos/{owner}/{repo}/contents/{path}",
-            {
-              repo: githubAdapter.GITHUB_REPOSITORY,
-              owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
-              path: messagePath,
-              ref: `refs/heads/${pullybranch}`,
-            },
-          );
+          const fileResponse = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", {
+            repo: githubAdapter.GITHUB_REPOSITORY,
+            owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
+            path: messagePath,
+            ref: `refs/heads/${pullybranch}`,
+          });
           // @ts-expect-error need to assert that this is a file somehow
           const uncheckedContent = fileResponse.data.content;
-          const content: { reminderTimestamps?: string[] } = JSON.parse(
-            atob(uncheckedContent),
-          );
+          const content: { reminderTimestamps?: string[] } = JSON.parse(atob(uncheckedContent));
           return content.reminderTimestamps ?? [];
         } catch (e: unknown) {
-          core.info(
-            `Error reading reminder timestamps for PR ${prNumber}: ${e}`,
-          );
+          core.info(`Error reading reminder timestamps for PR ${prNumber}: ${e}`);
           return [];
         }
       },
       clearReminderTimestampsForPr: async (prNumber) => {
         const octokit = new Octokit({ auth: GITHUB_TOKEN });
         const pullybranch = "pullystate";
-        const messagePath =
-          `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
-        const fileResponse = await octokit.request(
-          "GET /repos/{owner}/{repo}/contents/{path}",
-          {
-            repo: githubAdapter.GITHUB_REPOSITORY,
-            owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
-            path: messagePath,
-            ref: `refs/heads/${pullybranch}`,
-          },
-        );
+        const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
+        const fileResponse = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", {
+          repo: githubAdapter.GITHUB_REPOSITORY,
+          owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
+          path: messagePath,
+          ref: `refs/heads/${pullybranch}`,
+        });
         // @ts-expect-error need to assert that this is a file somehow
         const uncheckedContent = fileResponse.data.content;
 
@@ -694,35 +581,27 @@ const main = () => {
           branch: `refs/heads/${pullybranch}`,
           message: "Pully state update - clear reminders",
           committer: { name: "Pully", email: "kris@bitheim.no" },
-          content: btoa(
-            JSON.stringify({ ...currentContent, reminderTimestamps: [] }),
-          ),
+          content: btoa(JSON.stringify({ ...currentContent, reminderTimestamps: [] })),
           sha,
           headers: { "X-GitHub-Api-Version": "2022-11-28" },
         });
       },
       getPrTitle: async (prNumber) => {
         const octokit = new Octokit({ auth: GITHUB_TOKEN });
-        const pr = await octokit.request(
-          "GET /repos/{owner}/{repo}/pulls/{pull_number}",
-          {
-            owner: GITHUB_REPOSITORY_OWNER,
-            repo: GITHUB_REPOSITORY,
-            pull_number: prNumber,
-          },
-        );
+        const pr = await octokit.request("GET /repos/{owner}/{repo}/pulls/{pull_number}", {
+          owner: GITHUB_REPOSITORY_OWNER,
+          repo: GITHUB_REPOSITORY,
+          pull_number: prNumber,
+        });
         return pr.data.title;
       },
       isPrDraft: async (prNumber) => {
         const octokit = new Octokit({ auth: GITHUB_TOKEN });
-        const pr = await octokit.request(
-          "GET /repos/{owner}/{repo}/pulls/{pull_number}",
-          {
-            owner: GITHUB_REPOSITORY_OWNER,
-            repo: GITHUB_REPOSITORY,
-            pull_number: prNumber,
-          },
-        );
+        const pr = await octokit.request("GET /repos/{owner}/{repo}/pulls/{pull_number}", {
+          owner: GITHUB_REPOSITORY_OWNER,
+          repo: GITHUB_REPOSITORY,
+          pull_number: prNumber,
+        });
         return pr.data.draft ?? false;
       },
       listOpenPrs: async () => {
@@ -739,15 +618,12 @@ const main = () => {
         const octokit = new Octokit({ auth: GITHUB_TOKEN });
         try {
           // TODO: Should sanitize json data with a schema
-          const pullyStateRaw = await octokit.request(
-            "GET /repos/{owner}/{repo}/contents/{path}",
-            {
-              repo: GITHUB_REPOSITORY,
-              owner: GITHUB_REPOSITORY_OWNER,
-              path: ".pully/userconfig.json",
-              // By omitting the ref, the call should default to the default branch.
-            },
-          );
+          const pullyStateRaw = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", {
+            repo: GITHUB_REPOSITORY,
+            owner: GITHUB_REPOSITORY_OWNER,
+            path: ".pully/userconfig.json",
+            // By omitting the ref, the call should default to the default branch.
+          });
           // @ts-expect-error need to assert that this is file somehow
           repoData = JSON.parse(atob(pullyStateRaw.data.content));
           return repoData;
@@ -809,12 +685,7 @@ const main = () => {
     // Then handle provided event payload (TODO to make this not strictly github based...)
     switch (data.action) {
       case "submitted":
-        handlePullRequestReviewSubmitted(
-          repoData,
-          data,
-          githubAdapter,
-          pullyOptions,
-        );
+        handlePullRequestReviewSubmitted(repoData, data, githubAdapter, pullyOptions);
         break;
       case "closed":
         handlePullRequestClosed(repoData, data, githubAdapter, pullyOptions);
@@ -826,28 +697,13 @@ const main = () => {
         handlePullRequestReopened(repoData, data, githubAdapter, pullyOptions);
         break;
       case "review_requested":
-        handlePullRequestReviewRequested(
-          repoData,
-          data,
-          githubAdapter,
-          pullyOptions,
-        );
+        handlePullRequestReviewRequested(repoData, data, githubAdapter, pullyOptions);
         break;
       case "converted_to_draft":
-        handlePullRequestConvertedToDraft(
-          repoData,
-          data,
-          githubAdapter,
-          pullyOptions,
-        );
+        handlePullRequestConvertedToDraft(repoData, data, githubAdapter, pullyOptions);
         break;
       case "ready_for_review":
-        handlePullRequestReadyForReview(
-          repoData,
-          data,
-          githubAdapter,
-          pullyOptions,
-        );
+        handlePullRequestReadyForReview(repoData, data, githubAdapter, pullyOptions);
         break;
       case "edited":
         handlePullRequestEdited(repoData, data, githubAdapter, pullyOptions);
