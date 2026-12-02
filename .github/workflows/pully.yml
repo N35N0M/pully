@@ -32,7 +32,7 @@ jobs:
       contents: write
       pull-requests: read
     steps:
-      - uses: N35N0M/pully@b0efb3a9a2d66e4ae07be3d19ec2bc1823cabd72
+      - uses: N35N0M/pully@main
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PULLY_SLACK_CHANNEL: ${{ secrets.PULLY_SLACK_CHANNEL }}
