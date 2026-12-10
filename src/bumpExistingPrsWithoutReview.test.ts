@@ -17,6 +17,14 @@ const pullyOptions: PullyOptions = {
 };
 
 const yesterdayTs = `${Math.floor((Date.now() - 86_400_000) / 1000)}.000000`;
+const openPullRequest = {
+  number: 1,
+  title: "My feature",
+  htmlUrl: "https://github.com/owner/repo/pull/1",
+  headRef: "feature/my-feature",
+  createdAt: "2026-01-01T00:00:00Z",
+  draft: false,
+};
 
 const makeAdapter = (
   overrides: Partial<GithubAdapter["platform_methods"]> = {},
@@ -25,17 +33,18 @@ const makeAdapter = (
   GITHUB_REPOSITORY: "repo",
   GITHUB_REPOSITORY_OWNER: "owner",
   platform_methods: {
-    listOpenPrs: async () => [1],
-    getPrTitle: async () => "My feature",
+    listOpenPrs: async () => [openPullRequest],
     getPrReviews: async () => [],
     getReviewsRequestedForPr: async () => [],
     getExistingMessageTimestamp: async () => "1000000000.000000",
     getReminderTimestampsForPr: async () => [],
     addReminderTimestampForPr: async () => {},
     clearReminderTimestampsForPr: async () => {},
+    clearSlackMessageForPr: async () => {},
+    getRenovateGroupState: async () => ({ reminderTimestamps: [] }),
+    updateRenovateGroupState: async () => {},
     updateSlackMessageTimestampForPr: async () => undefined,
     loadPullyUserConfig: async () => pullyData,
-    isPrDraft: () => Promise.resolve(false),
     ...overrides,
   },
 });
@@ -45,7 +54,7 @@ test("skips PR with a WIP title", async () => {
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      getPrTitle: async () => "WIP: my feature",
+      listOpenPrs: async () => [{ ...openPullRequest, title: "WIP: my feature" }],
     }),
     pullyOptions,
     async () => {
@@ -109,6 +118,23 @@ test("skips PR with no existing slack message", async () => {
     pullyData,
     makeAdapter({
       getExistingMessageTimestamp: async () => undefined,
+    }),
+    pullyOptions,
+    async () => {
+      posted = true;
+      return undefined;
+    },
+  );
+
+  assertEquals(posted, false);
+});
+
+test("does not post individual reminders for Renovate pull requests", async () => {
+  let posted = false;
+  await bumpExistingPrsWithoutReview(
+    pullyData,
+    makeAdapter({
+      listOpenPrs: async () => [{ ...openPullRequest, headRef: "renovate/dependency" }],
     }),
     pullyOptions,
     async () => {

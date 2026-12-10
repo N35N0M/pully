@@ -28,37 +28,46 @@ var __require = /* @__PURE__ */ createRequire(import.meta.url);
 //#endregion
 //#region src/slackClient.ts
 const SLACK_API = "https://slack.com/api";
-const slackPost = (token, endpoint, body) => fetch(`${SLACK_API}/${endpoint}`, {
-	method: "POST",
-	headers: {
-		Authorization: `Bearer ${token}`,
-		"Content-Type": "application/json"
-	},
-	body: JSON.stringify(body)
-});
+const slackPost = async (token, endpoint, body) => {
+	const res = await fetch(`${SLACK_API}/${endpoint}`, {
+		method: "POST",
+		headers: {
+			Authorization: `Bearer ${token}`,
+			"Content-Type": "application/json"
+		},
+		body: JSON.stringify(body)
+	});
+	const data = await res.json();
+	if (!res.ok || data.ok === false) throw new Error(`Slack ${endpoint} failed: ${data.error ?? res.statusText}`);
+	return data;
+};
 const chatPostMessage = async (token, channel, text) => {
-	return (await (await slackPost(token, "chat.postMessage", {
+	return (await slackPost(token, "chat.postMessage", {
 		channel,
 		text
-	})).json()).ts;
+	})).ts;
 };
 const chatPostMessageInThread = async (token, channel, text, threadTs) => {
-	return (await (await slackPost(token, "chat.postMessage", {
+	return (await slackPost(token, "chat.postMessage", {
 		channel,
 		text,
 		thread_ts: threadTs,
 		reply_broadcast: "true"
-	})).json()).ts;
+	})).ts;
 };
-const chatUpdate = (token, channel, ts, text) => slackPost(token, "chat.update", {
-	channel,
-	ts,
-	text
-});
-const chatDelete = (token, channel, ts) => slackPost(token, "chat.delete", {
-	channel,
-	ts
-});
+const chatUpdate = async (token, channel, ts, text) => {
+	await slackPost(token, "chat.update", {
+		channel,
+		ts,
+		text
+	});
+};
+const chatDelete = async (token, channel, ts) => {
+	await slackPost(token, "chat.delete", {
+		channel,
+		ts
+	});
+};
 //#endregion
 //#region node_modules/.pnpm/universal-user-agent@7.0.3/node_modules/universal-user-agent/index.js
 function getUserAgent() {
@@ -26295,6 +26304,63 @@ const constructSlackMessage = async (github_adapter, pully_options, pullyRepodat
 const WIP_DRAFT_TITLE_RE = /^(\[?(WIP|DRAFT)\]?[\s\-:]+)/i;
 const isTitleDraft = (title) => WIP_DRAFT_TITLE_RE.test(title);
 //#endregion
+//#region src/renovateGroups.ts
+const RENOVATE_BRANCH_PREFIX = "renovate/";
+const MAX_REMINDERS = 5;
+const getPullRequestDate = (createdAt) => {
+	const timestamp = Date.parse(createdAt);
+	if (Number.isNaN(timestamp)) throw new Error(`Invalid pull request creation date: ${createdAt}`);
+	return new Date(timestamp).toISOString().slice(0, 10);
+};
+const isRenovatePullRequest = (pullRequest) => pullRequest.headRef.startsWith(RENOVATE_BRANCH_PREFIX);
+const groupRenovatePullRequests = (pullRequests) => {
+	const groups = /* @__PURE__ */ new Map();
+	for (const pullRequest of pullRequests) {
+		if (!isRenovatePullRequest(pullRequest)) continue;
+		const date = getPullRequestDate(pullRequest.createdAt);
+		const group = groups.get(date) ?? [];
+		group.push(pullRequest);
+		groups.set(date, group);
+	}
+	return groups;
+};
+const groupMessage = (date, pullRequests) => [`:package: Renovate updates opened on ${date} (UTC):`, ...pullRequests.slice().sort((a, b) => a.number - b.number).map((pullRequest) => `- <${pullRequest.htmlUrl}|${pullRequest.title.replaceAll(">", "")}> (#${pullRequest.number})`)].join("\n");
+const requireTimestamp = (timestamp, operation) => {
+	if (!timestamp) throw new Error(`Slack did not return a timestamp for ${operation}`);
+	return timestamp;
+};
+const syncRenovateGroup = async (date, openPullRequests, legacyPullRequests, platform, slack, postReminder) => {
+	const uniqueLegacyPullRequests = /* @__PURE__ */ new Map();
+	for (const pullRequest of [...openPullRequests, ...legacyPullRequests]) uniqueLegacyPullRequests.set(pullRequest.number, pullRequest);
+	for (const pullRequest of uniqueLegacyPullRequests.values()) {
+		const [messageTimestamp, reminderTimestamps] = await Promise.all([platform.getExistingMessageTimestamp(pullRequest.number), platform.getReminderTimestampsForPr(pullRequest.number)]);
+		for (const timestamp of reminderTimestamps) await slack.delete(timestamp);
+		if (messageTimestamp) await slack.delete(messageTimestamp);
+		if (messageTimestamp || reminderTimestamps.length > 0) await platform.clearSlackMessageForPr(pullRequest.number);
+	}
+	const groupState = await platform.getRenovateGroupState(date);
+	if (openPullRequests.length === 0) {
+		for (const timestamp of groupState.reminderTimestamps) await slack.delete(timestamp);
+		if (groupState.timestamp) await slack.delete(groupState.timestamp);
+		if (groupState.timestamp || groupState.reminderTimestamps.length > 0) await platform.updateRenovateGroupState(date, { reminderTimestamps: [] });
+		return;
+	}
+	const text = groupMessage(date, openPullRequests);
+	let timestamp = groupState.timestamp;
+	if (timestamp) await slack.update(timestamp, text);
+	else {
+		timestamp = requireTimestamp(await slack.post(text), "Renovate group message");
+		groupState.timestamp = timestamp;
+		await platform.updateRenovateGroupState(date, groupState);
+	}
+	if (postReminder && groupState.reminderTimestamps.length < MAX_REMINDERS) {
+		const reminder = `:package: ${openPullRequests.length} Renovate update${openPullRequests.length === 1 ? "" : "s"} from ${date} (UTC) ${openPullRequests.length === 1 ? "remains" : "remain"} open.`;
+		const reminderTimestamp = requireTimestamp(await slack.reply(reminder, timestamp), "Renovate group reminder");
+		groupState.reminderTimestamps.push(reminderTimestamp);
+		await platform.updateRenovateGroupState(date, groupState);
+	}
+};
+//#endregion
 //#region src/bumpExistingPrsWithoutReview.ts
 const REMINDER_MESSAGES = [
 	(mentions) => mentions ? `:code-review: Waiting for a review from ${mentions}` : `:egg: Bump #1! Please review with a resulting approve or change request <3`,
@@ -26303,11 +26369,13 @@ const REMINDER_MESSAGES = [
 	(mentions) => mentions ? `:code-review: This PR is ready to take out of the oven ${mentions}` : `:chicken: Pretty pretty please with sugar on top?`,
 	(mentions) => mentions ? `:code-review: This PR has been sizzling and is now ready for ${mentions}!` : `:poultry_leg: Final reminder, is the PR stale and should be closed?`
 ];
-const bumpExistingPrsWithoutReview = async (pullyUserConfig, github_adapter, _pully_options, postReply) => {
-	const openPrNumbers = await github_adapter.platform_methods.listOpenPrs();
-	for (const prNumber of openPrNumbers) {
-		if (isTitleDraft(await github_adapter.platform_methods.getPrTitle(prNumber))) continue;
-		if (await github_adapter.platform_methods.isPrDraft(prNumber)) continue;
+const bumpExistingPrsWithoutReview = async (pullyUserConfig, github_adapter, _pully_options, postReply, openPullRequests) => {
+	const pullRequests = openPullRequests ?? await github_adapter.platform_methods.listOpenPrs();
+	for (const pullRequest of pullRequests) {
+		const prNumber = pullRequest.number;
+		if (isRenovatePullRequest(pullRequest)) continue;
+		if (isTitleDraft(pullRequest.title)) continue;
+		if (pullRequest.draft) continue;
 		if ((await github_adapter.platform_methods.getPrReviews(pullyUserConfig, prNumber)).some((r) => r.state === "approved" || r.state === "requested-changes")) continue;
 		const existingTs = await github_adapter.platform_methods.getExistingMessageTimestamp(prNumber);
 		if (!existingTs) continue;
@@ -26332,16 +26400,41 @@ const postToSlack = async (slackMessageContent, prNumber, isDraft, githubAdapter
 	const postingInitialDraftsRequested = import_core.getInput("POST_INITIAL_DRAFT") !== "";
 	let existingMessageTimestamp = await githubAdapter.platform_methods.getExistingMessageTimestamp(prNumber);
 	if (isDraft && existingMessageTimestamp === void 0 && !postingInitialDraftsRequested) return;
-	if (existingMessageTimestamp) chatUpdate(pullyOptions.PULLY_SLACK_TOKEN, pullyOptions.PULLY_SLACK_CHANNEL, existingMessageTimestamp, slackMessageContent);
+	if (existingMessageTimestamp) await chatUpdate(pullyOptions.PULLY_SLACK_TOKEN, pullyOptions.PULLY_SLACK_CHANNEL, existingMessageTimestamp, slackMessageContent);
 	else {
 		const ts = await chatPostMessage(pullyOptions.PULLY_SLACK_TOKEN, pullyOptions.PULLY_SLACK_CHANNEL, slackMessageContent);
 		if (ts) await githubAdapter.platform_methods.updateSlackMessageTimestampForPr(prNumber, ts);
 	}
 };
+const toOpenPullRequest = (pullRequest) => ({
+	number: pullRequest.number,
+	title: pullRequest.title,
+	htmlUrl: pullRequest.html_url,
+	headRef: pullRequest.head.ref,
+	createdAt: pullRequest.created_at,
+	draft: pullRequest.draft
+});
+const createRenovateSlackMethods = (pullyOptions) => ({
+	post: (message) => chatPostMessage(pullyOptions.PULLY_SLACK_TOKEN, pullyOptions.PULLY_SLACK_CHANNEL, message),
+	update: (timestamp, message) => chatUpdate(pullyOptions.PULLY_SLACK_TOKEN, pullyOptions.PULLY_SLACK_CHANNEL, timestamp, message),
+	reply: (message, threadTimestamp) => chatPostMessageInThread(pullyOptions.PULLY_SLACK_TOKEN, pullyOptions.PULLY_SLACK_CHANNEL, message, threadTimestamp),
+	delete: (timestamp) => chatDelete(pullyOptions.PULLY_SLACK_TOKEN, pullyOptions.PULLY_SLACK_CHANNEL, timestamp)
+});
+const syncRenovatePullRequest = async (pullRequest, isOpen, githubAdapter, pullyOptions) => {
+	const date = getPullRequestDate(pullRequest.createdAt);
+	const openPullRequests = (await githubAdapter.platform_methods.listOpenPrs()).filter((openPullRequest) => isRenovatePullRequest(openPullRequest) && getPullRequestDate(openPullRequest.createdAt) === date);
+	if (isOpen && !openPullRequests.some((openPullRequest) => openPullRequest.number === pullRequest.number)) openPullRequests.push(pullRequest);
+	await syncRenovateGroup(date, openPullRequests, [pullRequest], githubAdapter.platform_methods, createRenovateSlackMethods(pullyOptions), false);
+};
 const handlePullRequestReviewSubmitted = async (pullyUserConfig, payload, github_adapter, pully_options) => {
 	import_core.info("Received a pull request review submitted event");
-	const prAuthor = getAuthorInfoFromGithubLogin(pullyUserConfig.known_authors, payload.pull_request.user?.login ?? "undefined");
 	const prData = payload.pull_request;
+	const pullRequest = toOpenPullRequest(prData);
+	if (isRenovatePullRequest(pullRequest)) {
+		await syncRenovatePullRequest(pullRequest, prData.state === "open" && !prData.merged_at, github_adapter, pully_options);
+		return;
+	}
+	const prAuthor = getAuthorInfoFromGithubLogin(pullyUserConfig.known_authors, payload.pull_request.user?.login ?? "undefined");
 	let prStatus = prData.state;
 	if (!prData.merged_at && prData.state == "closed") prStatus = "closed";
 	else if (!!prData.merged_at) prStatus = "merged";
@@ -26354,6 +26447,11 @@ const handlePullRequestReviewRequested = async (pullyUserConfig, payload, github
 };
 const handlePullRequestGeneric = async (pullyUserConfig, payload, github_adapter, pully_options) => {
 	const prData = payload.pull_request;
+	const pullRequest = toOpenPullRequest(prData);
+	if (isRenovatePullRequest(pullRequest)) {
+		await syncRenovatePullRequest(pullRequest, prData.state === "open" && !prData.merged, github_adapter, pully_options);
+		return;
+	}
 	const author = getAuthorInfoFromGithubLogin(pullyUserConfig.known_authors, prData.user.login);
 	let prStatus = prData.state;
 	if (!prData.merged && prStatus == "closed") prStatus = "closed";
@@ -26386,6 +26484,11 @@ const deleteSlackMessages = async (timestamps, pullyOptions) => {
 };
 const handlePullRequestClosed = async (pullyUserConfig, payload, github_adapter, pully_options) => {
 	import_core.info(`Received a pull request closed event for ${payload.pull_request.url}`);
+	const pullRequest = toOpenPullRequest(payload.pull_request);
+	if (isRenovatePullRequest(pullRequest)) {
+		await syncRenovatePullRequest(pullRequest, false, github_adapter, pully_options);
+		return;
+	}
 	await handlePullRequestGeneric(pullyUserConfig, payload, github_adapter, pully_options);
 	await deleteSlackMessages(await github_adapter.platform_methods.getReminderTimestampsForPr(payload.pull_request.number), pully_options);
 	await github_adapter.platform_methods.clearReminderTimestampsForPr(payload.pull_request.number);
@@ -26410,6 +26513,30 @@ const main = () => {
 		PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE: import_core.getInput("PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE") !== "",
 		PULLY_REVIEW_STATUS_ON_NEW_LINE: import_core.getInput("PULLY_REVIEW_STATUS_ON_NEW_LINE") !== "",
 		PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED: import_core.getInput("PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED") !== ""
+	};
+	const ensurePullyStateBranch = async (octokit) => {
+		try {
+			await octokit.request("GET /repos/{owner}/{repo}/commits/{branch}", {
+				owner: GITHUB_REPOSITORY_OWNER,
+				repo: GITHUB_REPOSITORY,
+				branch: "refs/heads/pullystate"
+			});
+		} catch (error) {
+			if (!(error instanceof RequestError) || error.status !== 422) throw error;
+			const commit = await octokit.request("POST /repos/{owner}/{repo}/git/commits", {
+				owner: GITHUB_REPOSITORY_OWNER,
+				repo: GITHUB_REPOSITORY,
+				message: "Initialize Pully state",
+				tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+				parents: []
+			});
+			await octokit.request("POST /repos/{owner}/{repo}/git/refs", {
+				owner: GITHUB_REPOSITORY_OWNER,
+				repo: GITHUB_REPOSITORY,
+				ref: "refs/heads/pullystate",
+				sha: commit.data.sha
+			});
+		}
 	};
 	const githubAdapter = {
 		GITHUB_TOKEN,
@@ -26446,7 +26573,6 @@ const main = () => {
 				});
 			},
 			getExistingMessageTimestamp: async (prNumber) => {
-				let existingMessageTimestamp = void 0;
 				const octokit = new Octokit({ auth: GITHUB_TOKEN });
 				const pullybranch = "pullystate";
 				const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
@@ -26457,12 +26583,11 @@ const main = () => {
 						path: messagePath,
 						ref: `refs/heads/${pullybranch}`
 					});
-					existingMessageTimestamp = JSON.parse(atob(pullyStateRaw.data.content)).timestamp;
-				} catch (e) {
-					import_core.info("Error when getting existing timestamp...");
-					import_core.info(`${e}`);
+					return JSON.parse(atob(pullyStateRaw.data.content)).timestamp;
+				} catch (error) {
+					if (error instanceof RequestError && error.status === 404) return void 0;
+					throw error;
 				}
-				return existingMessageTimestamp;
 			},
 			updateSlackMessageTimestampForPr: async (prNumber, timestamp) => {
 				const octokit = new Octokit({ auth: GITHUB_TOKEN });
@@ -26558,9 +26683,9 @@ const main = () => {
 						ref: `refs/heads/${pullybranch}`
 					})).data.content;
 					return JSON.parse(atob(uncheckedContent)).reminderTimestamps ?? [];
-				} catch (e) {
-					import_core.info(`Error reading reminder timestamps for PR ${prNumber}: ${e}`);
-					return [];
+				} catch (error) {
+					if (error instanceof RequestError && error.status === 404) return [];
+					throw error;
 				}
 			},
 			clearReminderTimestampsForPr: async (prNumber) => {
@@ -26594,26 +26719,111 @@ const main = () => {
 					headers: { "X-GitHub-Api-Version": "2022-11-28" }
 				});
 			},
-			getPrTitle: async (prNumber) => {
-				return (await new Octokit({ auth: GITHUB_TOKEN }).request("GET /repos/{owner}/{repo}/pulls/{pull_number}", {
+			clearSlackMessageForPr: async (prNumber) => {
+				const octokit = new Octokit({ auth: GITHUB_TOKEN });
+				const messagePath = `messages/${GITHUB_REPOSITORY_OWNER}_${GITHUB_REPOSITORY}_${prNumber}.timestamp`;
+				let fileResponse;
+				try {
+					fileResponse = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", {
+						owner: GITHUB_REPOSITORY_OWNER,
+						repo: GITHUB_REPOSITORY,
+						path: messagePath,
+						ref: "refs/heads/pullystate"
+					});
+				} catch (error) {
+					if (error instanceof RequestError && error.status === 404) return;
+					throw error;
+				}
+				if (!("content" in fileResponse.data) || typeof fileResponse.data.content !== "string") throw new Error(`Pully message state for PR ${prNumber} is not a file`);
+				const currentContent = JSON.parse(atob(fileResponse.data.content));
+				if (!("sha" in fileResponse.data) || typeof fileResponse.data.sha !== "string") throw new Error(`Pully message state for PR ${prNumber} has no file SHA`);
+				const sha = fileResponse.data.sha;
+				await octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", {
 					owner: GITHUB_REPOSITORY_OWNER,
 					repo: GITHUB_REPOSITORY,
-					pull_number: prNumber
-				})).data.title;
+					path: messagePath,
+					branch: "refs/heads/pullystate",
+					message: "Pully state update - clear PR message",
+					committer: {
+						name: "Pully",
+						email: "kris@bitheim.no"
+					},
+					content: btoa(JSON.stringify({
+						...currentContent,
+						timestamp: "",
+						reminderTimestamps: []
+					})),
+					sha,
+					headers: { "X-GitHub-Api-Version": "2022-11-28" }
+				});
 			},
-			isPrDraft: async (prNumber) => {
-				return (await new Octokit({ auth: GITHUB_TOKEN }).request("GET /repos/{owner}/{repo}/pulls/{pull_number}", {
+			getRenovateGroupState: async (date) => {
+				const octokit = new Octokit({ auth: GITHUB_TOKEN });
+				const groupPath = `messages/${GITHUB_REPOSITORY_OWNER}_${GITHUB_REPOSITORY}_renovate_${date}.timestamp`;
+				try {
+					const fileResponse = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", {
+						owner: GITHUB_REPOSITORY_OWNER,
+						repo: GITHUB_REPOSITORY,
+						path: groupPath,
+						ref: "refs/heads/pullystate"
+					});
+					if (!("content" in fileResponse.data) || typeof fileResponse.data.content !== "string") throw new Error(`Renovate group state for ${date} is not a file`);
+					const state = JSON.parse(atob(fileResponse.data.content));
+					return {
+						timestamp: state.timestamp,
+						reminderTimestamps: state.reminderTimestamps ?? []
+					};
+				} catch (error) {
+					if (error instanceof RequestError && error.status === 404) return { reminderTimestamps: [] };
+					throw error;
+				}
+			},
+			updateRenovateGroupState: async (date, state) => {
+				const octokit = new Octokit({ auth: GITHUB_TOKEN });
+				const groupPath = `messages/${GITHUB_REPOSITORY_OWNER}_${GITHUB_REPOSITORY}_renovate_${date}.timestamp`;
+				await ensurePullyStateBranch(octokit);
+				let sha;
+				try {
+					const fileResponse = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", {
+						owner: GITHUB_REPOSITORY_OWNER,
+						repo: GITHUB_REPOSITORY,
+						path: groupPath,
+						ref: "refs/heads/pullystate"
+					});
+					if (!("sha" in fileResponse.data) || typeof fileResponse.data.sha !== "string") throw new Error(`Renovate group state for ${date} has no file SHA`);
+					sha = fileResponse.data.sha;
+				} catch (error) {
+					if (!(error instanceof RequestError) || error.status !== 404) throw error;
+				}
+				await octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", {
 					owner: GITHUB_REPOSITORY_OWNER,
 					repo: GITHUB_REPOSITORY,
-					pull_number: prNumber
-				})).data.draft ?? false;
+					path: groupPath,
+					branch: "refs/heads/pullystate",
+					message: "Pully state update - Renovate group",
+					committer: {
+						name: "Pully",
+						email: "kris@bitheim.no"
+					},
+					content: btoa(JSON.stringify(state)),
+					...sha ? { sha } : {},
+					headers: { "X-GitHub-Api-Version": "2022-11-28" }
+				});
 			},
 			listOpenPrs: async () => {
-				return (await new Octokit({ auth: GITHUB_TOKEN }).request("GET /repos/{owner}/{repo}/pulls", {
+				return (await new Octokit({ auth: GITHUB_TOKEN }).paginate("GET /repos/{owner}/{repo}/pulls", {
 					owner: GITHUB_REPOSITORY_OWNER,
 					repo: GITHUB_REPOSITORY,
-					state: "open"
-				})).data.map((pr) => pr.number);
+					state: "open",
+					per_page: 100
+				})).map((pullRequest) => ({
+					number: pullRequest.number,
+					title: pullRequest.title,
+					htmlUrl: pullRequest.html_url,
+					headRef: pullRequest.head.ref,
+					createdAt: pullRequest.created_at,
+					draft: pullRequest.draft ?? false
+				}));
 			},
 			loadPullyUserConfig: async () => {
 				let repoData;
@@ -26633,11 +26843,13 @@ const main = () => {
 			}
 		}
 	};
-	githubAdapter.platform_methods.loadPullyUserConfig().then((repoData) => {
+	githubAdapter.platform_methods.loadPullyUserConfig().then(async (repoData) => {
 		if (eventName === "schedule") {
-			bumpExistingPrsWithoutReview(repoData, githubAdapter, pullyOptions, async (message, threadTs) => {
+			const openPullRequests = await githubAdapter.platform_methods.listOpenPrs();
+			await bumpExistingPrsWithoutReview(repoData, githubAdapter, pullyOptions, async (message, threadTs) => {
 				return chatPostMessageInThread(pullyOptions.PULLY_SLACK_TOKEN, pullyOptions.PULLY_SLACK_CHANNEL, message, threadTs);
-			});
+			}, openPullRequests);
+			for (const [date, pullRequests] of groupRenovatePullRequests(openPullRequests)) await syncRenovateGroup(date, pullRequests, [], githubAdapter.platform_methods, createRenovateSlackMethods(pullyOptions), true);
 			return;
 		}
 		const getEventData = () => {

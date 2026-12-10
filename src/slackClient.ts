@@ -1,7 +1,7 @@
 const SLACK_API = "https://slack.com/api";
 
-const slackPost = (token: string, endpoint: string, body: Record<string, string>) =>
-  fetch(`${SLACK_API}/${endpoint}`, {
+const slackPost = async (token: string, endpoint: string, body: Record<string, string>) => {
+  const res = await fetch(`${SLACK_API}/${endpoint}`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -9,14 +9,19 @@ const slackPost = (token: string, endpoint: string, body: Record<string, string>
     },
     body: JSON.stringify(body),
   });
+  const data = (await res.json()) as { ok?: boolean; error?: string; ts?: string };
+  if (!res.ok || data.ok === false) {
+    throw new Error(`Slack ${endpoint} failed: ${data.error ?? res.statusText}`);
+  }
+  return data;
+};
 
 export const chatPostMessage = async (
   token: string,
   channel: string,
   text: string,
 ): Promise<string | undefined> => {
-  const res = await slackPost(token, "chat.postMessage", { channel, text });
-  const data = (await res.json()) as { ts?: string };
+  const data = await slackPost(token, "chat.postMessage", { channel, text });
   return data.ts;
 };
 
@@ -26,22 +31,24 @@ export const chatPostMessageInThread = async (
   text: string,
   threadTs: string,
 ): Promise<string | undefined> => {
-  const res = await slackPost(token, "chat.postMessage", {
+  const data = await slackPost(token, "chat.postMessage", {
     channel,
     text,
     thread_ts: threadTs,
     reply_broadcast: "true",
   });
-  const data = (await res.json()) as { ts?: string };
   return data.ts;
 };
 
-export const chatUpdate = (
+export const chatUpdate = async (
   token: string,
   channel: string,
   ts: string,
   text: string,
-): Promise<Response> => slackPost(token, "chat.update", { channel, ts, text });
+): Promise<void> => {
+  await slackPost(token, "chat.update", { channel, ts, text });
+};
 
-export const chatDelete = (token: string, channel: string, ts: string): Promise<Response> =>
-  slackPost(token, "chat.delete", { channel, ts });
+export const chatDelete = async (token: string, channel: string, ts: string): Promise<void> => {
+  await slackPost(token, "chat.delete", { channel, ts });
+};

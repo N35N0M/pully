@@ -22,7 +22,6 @@ const makeAdapter = (): GithubAdapter => ({
   GITHUB_REPOSITORY: "repo",
   GITHUB_REPOSITORY_OWNER: "owner",
   platform_methods: {
-    getPrTitle: async () => "My feature",
     getPrReviews: async () => [],
     getReviewsRequestedForPr: async () => [],
     getExistingMessageTimestamp: async () => undefined,
@@ -30,9 +29,11 @@ const makeAdapter = (): GithubAdapter => ({
     addReminderTimestampForPr: async () => {},
     getReminderTimestampsForPr: async () => [],
     clearReminderTimestampsForPr: async () => {},
+    clearSlackMessageForPr: async () => {},
+    getRenovateGroupState: async () => ({ reminderTimestamps: [] }),
+    updateRenovateGroupState: async () => {},
     listOpenPrs: async () => [],
     loadPullyUserConfig: async () => pullyData,
-    isPrDraft: () => Promise.resolve(true),
   },
 });
 
