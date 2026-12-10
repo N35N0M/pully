@@ -139,6 +139,7 @@ const syncRenovatePullRequest = async (
   }
 
   await syncRenovateGroup(
+    `${githubAdapter.GITHUB_REPOSITORY_OWNER}/${githubAdapter.GITHUB_REPOSITORY}`,
     date,
     openPullRequests,
     [pullRequest],
@@ -771,6 +772,7 @@ const main = () => {
           return {
             timestamp: state.timestamp,
             reminderTimestamps: state.reminderTimestamps ?? [],
+            pullRequestNumbers: state.pullRequestNumbers ?? [],
           };
         } catch (error: unknown) {
           if (error instanceof RequestError && error.status === 404) {
@@ -873,6 +875,7 @@ const main = () => {
       if (pullyOptions.PULLY_ENABLE_RENOVATE_GROUPING) {
         for (const [date, pullRequests] of groupRenovatePullRequests(openPullRequests)) {
           await syncRenovateGroup(
+            `${githubAdapter.GITHUB_REPOSITORY_OWNER}/${githubAdapter.GITHUB_REPOSITORY}`,
             date,
             pullRequests,
             [],

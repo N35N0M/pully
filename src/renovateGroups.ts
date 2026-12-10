@@ -13,6 +13,7 @@ export type OpenPullRequest = {
 export type RenovateGroupState = {
   timestamp?: string;
   reminderTimestamps: string[];
+  pullRequestNumbers?: number[];
 };
 
 export type RenovateGroupPlatform = {
@@ -55,17 +56,32 @@ export const groupRenovatePullRequests = (
   return groups;
 };
 
-const groupMessage = (date: string, pullRequests: OpenPullRequest[]): string =>
-  [
-    `:package: Renovate updates opened on ${date} (UTC):`,
-    ...pullRequests
-      .slice()
-      .sort((a, b) => a.number - b.number)
-      .map(
-        (pullRequest) =>
-          `- <${pullRequest.htmlUrl}|${pullRequest.title.replaceAll(">", "")}> (#${pullRequest.number})`,
-      ),
-  ].join("\n");
+const formatDate = (date: string, includeFullYear: boolean): string =>
+  `${date.slice(8, 10)}.${date.slice(5, 7)}.${includeFullYear ? date.slice(0, 4) : date.slice(2, 4)}`;
+
+const getSearchUrl = (repository: string, date: string, openOnly: boolean): string => {
+  const query = [
+    "is:pr",
+    ...(openOnly ? ["is:open"] : []),
+    "label:renovate",
+    `created:${date}`,
+  ].join(" ");
+  return `https://github.com/${repository}/pulls?q=${encodeURIComponent(query)}`;
+};
+
+const getRepositoryLink = (repository: string, date: string, openOnly: boolean): string => {
+  const repoName = repository.slice(repository.lastIndexOf("/") + 1);
+  return `<${getSearchUrl(repository, date, openOnly)}|${repoName}>`;
+};
+
+const groupMessage = (repository: string, date: string, openPullRequestCount: number): string =>
+  `:robot_face: ${getRepositoryLink(repository, date, true)} Renovate has ${openPullRequestCount} open update${openPullRequestCount === 1 ? "" : "s"} created ${formatDate(date, false)}`;
+
+const reminderMessage = (repository: string, date: string, openPullRequestCount: number): string =>
+  `:rowboat: ${getRepositoryLink(repository, date, true)} There are still ${openPullRequestCount} Renovate update${openPullRequestCount === 1 ? "" : "s"} from ${formatDate(date, true)} waiting to be addressed!`;
+
+const completedMessage = (repository: string, date: string, pullRequestCount: number): string =>
+  `:sparkles: ~${getRepositoryLink(repository, date, false)} All ${pullRequestCount} Renovate update${pullRequestCount === 1 ? "" : "s"} created ${formatDate(date, false)} have been addressed~ :sparkles:`;
 
 const requireTimestamp = (timestamp: string | undefined, operation: string): string => {
   if (!timestamp) throw new Error(`Slack did not return a timestamp for ${operation}`);
@@ -73,6 +89,7 @@ const requireTimestamp = (timestamp: string | undefined, operation: string): str
 };
 
 export const syncRenovateGroup = async (
+  repository: string,
   date: string,
   openPullRequests: OpenPullRequest[],
   legacyPullRequests: OpenPullRequest[],
@@ -98,17 +115,39 @@ export const syncRenovateGroup = async (
   }
 
   const groupState = await platform.getRenovateGroupState(date);
+  const previousPullRequestNumbers = groupState.pullRequestNumbers ?? [];
+  const pullRequestNumbers = [
+    ...new Set([
+      ...previousPullRequestNumbers,
+      ...openPullRequests.map((pullRequest) => pullRequest.number),
+      ...legacyPullRequests.map((pullRequest) => pullRequest.number),
+    ]),
+  ].sort((a, b) => a - b);
+  const pullRequestNumbersChanged =
+    pullRequestNumbers.length !== previousPullRequestNumbers.length ||
+    pullRequestNumbers.some((number, index) => number !== previousPullRequestNumbers[index]);
+  groupState.pullRequestNumbers = pullRequestNumbers;
+
   if (openPullRequests.length === 0) {
     for (const timestamp of groupState.reminderTimestamps) await slack.delete(timestamp);
-    if (groupState.timestamp) await slack.delete(groupState.timestamp);
+    if (groupState.timestamp) {
+      await slack.update(
+        groupState.timestamp,
+        completedMessage(repository, date, pullRequestNumbers.length),
+      );
+    }
     if (groupState.timestamp || groupState.reminderTimestamps.length > 0) {
-      await platform.updateRenovateGroupState(date, { reminderTimestamps: [] });
+      await platform.updateRenovateGroupState(date, {
+        ...groupState,
+        reminderTimestamps: [],
+      });
     }
     return;
   }
 
-  const text = groupMessage(date, openPullRequests);
+  const text = groupMessage(repository, date, openPullRequests.length);
   let timestamp = groupState.timestamp;
+  const newMessage = !timestamp;
   if (timestamp) {
     await slack.update(timestamp, text);
   } else {
@@ -117,10 +156,13 @@ export const syncRenovateGroup = async (
     await platform.updateRenovateGroupState(date, groupState);
   }
 
+  if (!newMessage && pullRequestNumbersChanged) {
+    await platform.updateRenovateGroupState(date, groupState);
+  }
+
   if (postReminder && groupState.reminderTimestamps.length < MAX_REMINDERS) {
-    const reminder = `:package: ${openPullRequests.length} Renovate update${openPullRequests.length === 1 ? "" : "s"} from ${date} (UTC) ${openPullRequests.length === 1 ? "remains" : "remain"} open.`;
     const reminderTimestamp = requireTimestamp(
-      await slack.reply(reminder, timestamp),
+      await slack.reply(reminderMessage(repository, date, openPullRequests.length), timestamp),
       "Renovate group reminder",
     );
     groupState.reminderTimestamps.push(reminderTimestamp);

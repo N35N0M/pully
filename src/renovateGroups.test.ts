@@ -89,6 +89,7 @@ test("posts one daily group and a reminder reply for its open pull requests", as
   const platform = makePlatform();
   const slack = makeSlack();
   await syncRenovateGroup(
+    "owner/repo",
     "2026-12-02",
     [
       makePullRequest(2, "2026-12-02T10:00:00Z", "renovate/dependency-2"),
@@ -101,33 +102,53 @@ test("posts one daily group and a reminder reply for its open pull requests", as
   );
 
   assertEquals(slack.posted.length, 1);
-  assertEquals(slack.posted[0].includes("#1"), true);
-  assertEquals(slack.posted[0].includes("#2"), true);
+  assertEquals(
+    slack.posted[0],
+    ":robot_face: <https://github.com/owner/repo/pulls?q=is%3Apr%20is%3Aopen%20label%3Arenovate%20created%3A2026-12-02|repo> Renovate has 2 open updates created 02.12.26",
+  );
   assertEquals(slack.replied.length, 1);
   assertEquals(slack.replied[0].timestamp, "root-ts");
+  assertEquals(
+    slack.replied[0].message,
+    ":rowboat: <https://github.com/owner/repo/pulls?q=is%3Apr%20is%3Aopen%20label%3Arenovate%20created%3A2026-12-02|repo> There are still 2 Renovate updates from 02.12.2026 waiting to be addressed!",
+  );
   assertEquals(platform.getState(), {
     timestamp: "root-ts",
     reminderTimestamps: ["reminder-ts"],
+    pullRequestNumbers: [1, 2],
   });
 });
 
-test("deletes the daily message and reminders when no updates remain open", async () => {
+test("posts a completed message when no updates remain open", async () => {
   const platform = makePlatform({
     timestamp: "root-ts",
     reminderTimestamps: ["reminder-1", "reminder-2"],
+    pullRequestNumbers: [1, 2],
   });
   const slack = makeSlack();
   await syncRenovateGroup(
+    "owner/repo",
     "2026-12-02",
     [],
-    [makePullRequest(1, "2026-12-02T10:00:00Z", "renovate/dependency-1")],
+    [makePullRequest(3, "2026-12-02T10:00:00Z", "renovate/dependency-3")],
     platform.platform,
     slack.slack,
     false,
   );
 
-  assertEquals(slack.deleted, ["reminder-1", "reminder-2", "root-ts"]);
-  assertEquals(platform.getState(), { reminderTimestamps: [] });
+  assertEquals(slack.deleted, ["reminder-1", "reminder-2"]);
+  assertEquals(slack.updated, [
+    {
+      timestamp: "root-ts",
+      message:
+        ":sparkles: ~<https://github.com/owner/repo/pulls?q=is%3Apr%20label%3Arenovate%20created%3A2026-12-02|repo> All 3 Renovate updates created 02.12.26 have been addressed~ :sparkles:",
+    },
+  ]);
+  assertEquals(platform.getState(), {
+    timestamp: "root-ts",
+    reminderTimestamps: [],
+    pullRequestNumbers: [1, 2, 3],
+  });
   assertEquals(platform.clearedPullRequests, []);
 });
 
@@ -137,6 +158,7 @@ test("cleans up an existing per-PR post when moving it into a daily group", asyn
   platform.platform.getReminderTimestampsForPr = async () => ["old-reminder"];
   const slack = makeSlack();
   await syncRenovateGroup(
+    "owner/repo",
     "2026-12-02",
     [makePullRequest(1, "2026-12-02T10:00:00Z", "renovate/dependency-1")],
     [],
@@ -147,7 +169,7 @@ test("cleans up an existing per-PR post when moving it into a daily group", asyn
 
   assertEquals(slack.deleted, ["old-reminder", "old-root"]);
   assertEquals(platform.clearedPullRequests, [1]);
-  ok(slack.posted[0].includes("Renovate updates opened on 2026-12-02"));
+  ok(slack.posted[0].includes("Renovate has 1 open update created 02.12.26"));
 });
 
 test("does not post more than five reminders for one group", async () => {
@@ -157,6 +179,7 @@ test("does not post more than five reminders for one group", async () => {
   });
   const slack = makeSlack();
   await syncRenovateGroup(
+    "owner/repo",
     "2026-12-02",
     [makePullRequest(1, "2026-12-02T10:00:00Z", "renovate/dependency-1")],
     [],
@@ -175,6 +198,7 @@ test("requires a Slack timestamp before saving a group post", async () => {
   slack.slack.post = async () => undefined;
   await rejects(
     syncRenovateGroup(
+      "owner/repo",
       "2026-12-02",
       [makePullRequest(1, "2026-12-02T10:00:00Z", "renovate/dependency-1")],
       [],
