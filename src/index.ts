@@ -7,11 +7,13 @@ import type {
   PullRequestConvertedToDraftEvent,
   PullRequestEditedEvent,
   PullRequestEvent,
+  PullRequestLabeledEvent,
   PullRequestOpenedEvent,
   PullRequestReadyForReviewEvent,
   PullRequestReopenedEvent,
   PullRequestReviewRequestedEvent,
   PullRequestReviewSubmittedEvent,
+  PullRequestUnlabeledEvent,
 } from "@octokit/webhooks-types";
 import { chatDelete, chatPostMessage, chatPostMessageInThread, chatUpdate } from "./slackClient.ts";
 import assert from "node:assert";
@@ -33,6 +35,7 @@ import {
   groupRenovatePullRequests,
   isRenovatePullRequest,
   OpenPullRequest,
+  RENOVATE_LABEL,
   RenovateGroupState,
   syncRenovateGroup,
 } from "./renovateGroups.ts";
@@ -147,6 +150,56 @@ const syncRenovatePullRequest = async (
     createRenovateSlackMethods(pullyOptions),
     false,
   );
+};
+
+const syncRenovatePullRequestLabelRemoval = async (
+  pullRequest: OpenPullRequest,
+  githubAdapter: GithubAdapter,
+  pullyOptions: PullyOptions,
+) => {
+  const date = getPullRequestDate(pullRequest.createdAt);
+  const groupState = await githubAdapter.platform_methods.getRenovateGroupState(date);
+  const hadRenovateGroupMessage =
+    groupState.pullRequestNumbers?.includes(pullRequest.number) ??
+    (groupState.timestamp !== undefined &&
+      (await githubAdapter.platform_methods.getExistingMessageTimestamp(pullRequest.number)) ===
+        "");
+  if (!hadRenovateGroupMessage) return;
+
+  const openPullRequests = (await githubAdapter.platform_methods.listOpenPrs()).filter(
+    (openPullRequest) =>
+      isRenovatePullRequest(openPullRequest) &&
+      getPullRequestDate(openPullRequest.createdAt) === date,
+  );
+  await syncRenovateGroup(
+    `${githubAdapter.GITHUB_REPOSITORY_OWNER}/${githubAdapter.GITHUB_REPOSITORY}`,
+    date,
+    openPullRequests,
+    [pullRequest],
+    githubAdapter.platform_methods,
+    createRenovateSlackMethods(pullyOptions),
+    false,
+    [pullRequest.number],
+  );
+};
+
+const handlePullRequestUnlabeled = async (
+  pullyUserConfig: PullyData,
+  payload: PullRequestUnlabeledEvent,
+  githubAdapter: GithubAdapter,
+  pullyOptions: PullyOptions,
+) => {
+  if (
+    pullyOptions.PULLY_ENABLE_RENOVATE_GROUPING &&
+    payload.label.name.toLowerCase() === RENOVATE_LABEL
+  ) {
+    await syncRenovatePullRequestLabelRemoval(
+      toOpenPullRequest(payload.pull_request),
+      githubAdapter,
+      pullyOptions,
+    );
+  }
+  await handlePullRequestGeneric(pullyUserConfig, payload, githubAdapter, pullyOptions);
 };
 
 const handlePullRequestReviewSubmitted = async (
@@ -608,7 +661,23 @@ const main = () => {
 
         // Todo consolidate message path in the github interface
         const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
-        octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", {
+        let sha: string | undefined;
+        try {
+          const fileResponse = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", {
+            owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
+            repo: githubAdapter.GITHUB_REPOSITORY,
+            path: messagePath,
+            ref: `refs/heads/${pullybranch}`,
+          });
+          if (!("sha" in fileResponse.data) || typeof fileResponse.data.sha !== "string") {
+            throw new Error(`Pully message state for PR ${prNumber} has no file SHA`);
+          }
+          sha = fileResponse.data.sha;
+        } catch (error: unknown) {
+          if (!(error instanceof RequestError) || error.status !== 404) throw error;
+        }
+
+        await octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", {
           owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
           repo: githubAdapter.GITHUB_REPOSITORY,
           path: messagePath,
@@ -620,7 +689,7 @@ const main = () => {
             email: "kris@bitheim.no",
           },
           content: btoa(JSON.stringify({ timestamp: timestamp })),
-          // sha: sha, We will never update the file since we have one message per pr...
+          ...(sha ? { sha } : {}),
           headers: {
             "X-GitHub-Api-Version": "2022-11-28",
           },
@@ -890,6 +959,8 @@ const main = () => {
 
     const getEventData = ():
       | PullRequestReviewSubmittedEvent
+      | PullRequestLabeledEvent
+      | PullRequestUnlabeledEvent
       | PullRequestOpenedEvent
       | PullRequestReviewRequestedEvent
       | PullRequestClosedEvent
@@ -899,6 +970,8 @@ const main = () => {
       | PullRequestReadyForReviewEvent => {
       let eventData:
         | PullRequestReviewSubmittedEvent
+        | PullRequestLabeledEvent
+        | PullRequestUnlabeledEvent
         | PullRequestOpenedEvent
         | PullRequestReviewRequestedEvent
         | PullRequestClosedEvent
@@ -931,6 +1004,12 @@ const main = () => {
         break;
       case "review_requested":
         handlePullRequestReviewRequested(repoData, data, githubAdapter, pullyOptions);
+        break;
+      case "labeled":
+        handlePullRequestGeneric(repoData, data, githubAdapter, pullyOptions);
+        break;
+      case "unlabeled":
+        handlePullRequestUnlabeled(repoData, data, githubAdapter, pullyOptions);
         break;
       case "converted_to_draft":
         handlePullRequestConvertedToDraft(repoData, data, githubAdapter, pullyOptions);

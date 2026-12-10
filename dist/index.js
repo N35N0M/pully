@@ -25313,7 +25313,7 @@ const requireTimestamp = (timestamp, operation) => {
 	if (!timestamp) throw new Error(`Slack did not return a timestamp for ${operation}`);
 	return timestamp;
 };
-const syncRenovateGroup = async (repository, date, openPullRequests, legacyPullRequests, platform, slack, postReminder) => {
+const syncRenovateGroup = async (repository, date, openPullRequests, legacyPullRequests, platform, slack, postReminder, removedPullRequestNumbers = []) => {
 	const uniqueLegacyPullRequests = /* @__PURE__ */ new Map();
 	for (const pullRequest of [...openPullRequests, ...legacyPullRequests]) uniqueLegacyPullRequests.set(pullRequest.number, pullRequest);
 	for (const pullRequest of uniqueLegacyPullRequests.values()) {
@@ -25324,17 +25324,22 @@ const syncRenovateGroup = async (repository, date, openPullRequests, legacyPullR
 	}
 	const groupState = await platform.getRenovateGroupState(date);
 	const previousPullRequestNumbers = groupState.pullRequestNumbers ?? [];
+	const removedNumbers = new Set(removedPullRequestNumbers);
 	const pullRequestNumbers = [...new Set([
-		...previousPullRequestNumbers,
-		...openPullRequests.map((pullRequest) => pullRequest.number),
-		...legacyPullRequests.map((pullRequest) => pullRequest.number)
+		...previousPullRequestNumbers.filter((number) => !removedNumbers.has(number)),
+		...openPullRequests.map((pullRequest) => pullRequest.number).filter((number) => !removedNumbers.has(number)),
+		...legacyPullRequests.map((pullRequest) => pullRequest.number).filter((number) => !removedNumbers.has(number))
 	])].sort((a, b) => a - b);
 	const pullRequestNumbersChanged = pullRequestNumbers.length !== previousPullRequestNumbers.length || pullRequestNumbers.some((number, index) => number !== previousPullRequestNumbers[index]);
 	groupState.pullRequestNumbers = pullRequestNumbers;
 	if (openPullRequests.length === 0) {
 		for (const timestamp of groupState.reminderTimestamps) await slack.delete(timestamp);
-		if (groupState.timestamp) await slack.update(groupState.timestamp, completedMessage(repository, date, pullRequestNumbers.length));
-		if (groupState.timestamp || groupState.reminderTimestamps.length > 0) await platform.updateRenovateGroupState(date, {
+		if (groupState.timestamp) if (removedNumbers.size > 0) await slack.delete(groupState.timestamp);
+		else await slack.update(groupState.timestamp, completedMessage(repository, date, pullRequestNumbers.length));
+		if (groupState.timestamp || groupState.reminderTimestamps.length > 0 || pullRequestNumbersChanged) await platform.updateRenovateGroupState(date, removedNumbers.size > 0 ? {
+			reminderTimestamps: [],
+			pullRequestNumbers: []
+		} : {
 			...groupState,
 			reminderTimestamps: []
 		});
@@ -25421,6 +25426,17 @@ const syncRenovatePullRequest = async (pullRequest, isOpen, githubAdapter, pully
 	const openPullRequests = (await githubAdapter.platform_methods.listOpenPrs()).filter((openPullRequest) => isRenovatePullRequest(openPullRequest) && getPullRequestDate(openPullRequest.createdAt) === date);
 	if (isOpen && !openPullRequests.some((openPullRequest) => openPullRequest.number === pullRequest.number)) openPullRequests.push(pullRequest);
 	await syncRenovateGroup(`${githubAdapter.GITHUB_REPOSITORY_OWNER}/${githubAdapter.GITHUB_REPOSITORY}`, date, openPullRequests, [pullRequest], githubAdapter.platform_methods, createRenovateSlackMethods(pullyOptions), false);
+};
+const syncRenovatePullRequestLabelRemoval = async (pullRequest, githubAdapter, pullyOptions) => {
+	const date = getPullRequestDate(pullRequest.createdAt);
+	const groupState = await githubAdapter.platform_methods.getRenovateGroupState(date);
+	if (!(groupState.pullRequestNumbers?.includes(pullRequest.number) ?? (groupState.timestamp !== void 0 && await githubAdapter.platform_methods.getExistingMessageTimestamp(pullRequest.number) === ""))) return;
+	const openPullRequests = (await githubAdapter.platform_methods.listOpenPrs()).filter((openPullRequest) => isRenovatePullRequest(openPullRequest) && getPullRequestDate(openPullRequest.createdAt) === date);
+	await syncRenovateGroup(`${githubAdapter.GITHUB_REPOSITORY_OWNER}/${githubAdapter.GITHUB_REPOSITORY}`, date, openPullRequests, [pullRequest], githubAdapter.platform_methods, createRenovateSlackMethods(pullyOptions), false, [pullRequest.number]);
+};
+const handlePullRequestUnlabeled = async (pullyUserConfig, payload, githubAdapter, pullyOptions) => {
+	if (pullyOptions.PULLY_ENABLE_RENOVATE_GROUPING && payload.label.name.toLowerCase() === "renovate") await syncRenovatePullRequestLabelRemoval(toOpenPullRequest(payload.pull_request), githubAdapter, pullyOptions);
+	await handlePullRequestGeneric(pullyUserConfig, payload, githubAdapter, pullyOptions);
 };
 const handlePullRequestReviewSubmitted = async (pullyUserConfig, payload, github_adapter, pully_options) => {
 	info("Received a pull request review submitted event");
@@ -25623,7 +25639,20 @@ const main = () => {
 					}
 				}
 				const messagePath = `messages/${githubAdapter.GITHUB_REPOSITORY_OWNER}_${githubAdapter.GITHUB_REPOSITORY}_${prNumber}.timestamp`;
-				octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", {
+				let sha;
+				try {
+					const fileResponse = await octokit.request("GET /repos/{owner}/{repo}/contents/{path}", {
+						owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
+						repo: githubAdapter.GITHUB_REPOSITORY,
+						path: messagePath,
+						ref: `refs/heads/${pullybranch}`
+					});
+					if (!("sha" in fileResponse.data) || typeof fileResponse.data.sha !== "string") throw new Error(`Pully message state for PR ${prNumber} has no file SHA`);
+					sha = fileResponse.data.sha;
+				} catch (error) {
+					if (!(error instanceof RequestError) || error.status !== 404) throw error;
+				}
+				await octokit.request("PUT /repos/{owner}/{repo}/contents/{path}", {
 					owner: githubAdapter.GITHUB_REPOSITORY_OWNER,
 					repo: githubAdapter.GITHUB_REPOSITORY,
 					path: messagePath,
@@ -25634,6 +25663,7 @@ const main = () => {
 						email: "kris@bitheim.no"
 					},
 					content: btoa(JSON.stringify({ timestamp })),
+					...sha ? { sha } : {},
 					headers: { "X-GitHub-Api-Version": "2022-11-28" }
 				});
 			},
@@ -25871,6 +25901,12 @@ const main = () => {
 				break;
 			case "review_requested":
 				handlePullRequestReviewRequested(repoData, data, githubAdapter, pullyOptions);
+				break;
+			case "labeled":
+				handlePullRequestGeneric(repoData, data, githubAdapter, pullyOptions);
+				break;
+			case "unlabeled":
+				handlePullRequestUnlabeled(repoData, data, githubAdapter, pullyOptions);
 				break;
 			case "converted_to_draft":
 				handlePullRequestConvertedToDraft(repoData, data, githubAdapter, pullyOptions);

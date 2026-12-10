@@ -6,6 +6,8 @@ on:
         opened,
         reopened,
         closed,
+        labeled,
+        unlabeled,
         edited,
         review_requested,
         ready_for_review,
@@ -20,7 +22,7 @@ on:
 
 concurrency:
   # Serialize Renovate groups and scheduled reminders to avoid concurrent state updates.
-  group: pully-${{ (github.event_name == 'schedule' || startsWith(github.event.pull_request.head.ref, 'renovate/')) && 'renovate' || github.event.pull_request.number || github.run_id }}
+  group: pully-${{ (github.event_name == 'schedule' || github.event.label.name == 'renovate' || contains(github.event.pull_request.labels.*.name, 'renovate')) && 'renovate' || github.event.pull_request.number || github.run_id }}
   cancel-in-progress: false
   queue: max
 
