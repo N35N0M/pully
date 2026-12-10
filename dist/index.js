@@ -25306,9 +25306,9 @@ const getRepositoryLink = (repository, date, openOnly) => {
 	const repoName = repository.slice(repository.lastIndexOf("/") + 1);
 	return `<${getSearchUrl(repository, date, openOnly)}|${repoName}>`;
 };
-const groupMessage = (repository, date, openPullRequestCount) => `:robot_face: ${getRepositoryLink(repository, date, true)} Renovate has ${openPullRequestCount} open update${openPullRequestCount === 1 ? "" : "s"} created ${formatDate(date, false)}`;
-const reminderMessage = (repository, date, openPullRequestCount) => `:rowboat: ${getRepositoryLink(repository, date, true)} There are still ${openPullRequestCount} Renovate update${openPullRequestCount === 1 ? "" : "s"} from ${formatDate(date, true)} waiting to be addressed!`;
-const completedMessage = (repository, date, pullRequestCount) => `:sparkles: ~${getRepositoryLink(repository, date, false)} All ${pullRequestCount} Renovate update${pullRequestCount === 1 ? "" : "s"} created ${formatDate(date, false)} have been addressed~ :sparkles:`;
+const groupMessage = (repository, date, openPullRequestCount, completedPullRequestCount) => `:robot_face: ${getRepositoryLink(repository, date, true)} Renovate has ${openPullRequestCount} open update${openPullRequestCount === 1 ? "" : "s"} created ${formatDate(date, false)} (${completedPullRequestCount} completed PR${completedPullRequestCount === 1 ? "" : "s"})`;
+const reminderMessage = (repository, date, openPullRequestCount, completedPullRequestCount) => `:rowboat: ${getRepositoryLink(repository, date, true)} There are still ${openPullRequestCount} Renovate update${openPullRequestCount === 1 ? "" : "s"} from ${formatDate(date, true)} waiting to be addressed (${completedPullRequestCount} completed PR${completedPullRequestCount === 1 ? "" : "s"})!`;
+const completedMessage = (repository, date, pullRequestCount) => `:sparkles: ~${getRepositoryLink(repository, date, false)} All ${pullRequestCount} Renovate update${pullRequestCount === 1 ? "" : "s"} created ${formatDate(date, false)} have been addressed (${pullRequestCount} completed PR${pullRequestCount === 1 ? "" : "s"})~ :sparkles:`;
 const requireTimestamp = (timestamp, operation) => {
 	if (!timestamp) throw new Error(`Slack did not return a timestamp for ${operation}`);
 	return timestamp;
@@ -25331,6 +25331,7 @@ const syncRenovateGroup = async (repository, date, openPullRequests, legacyPullR
 		...legacyPullRequests.map((pullRequest) => pullRequest.number).filter((number) => !removedNumbers.has(number))
 	])].sort((a, b) => a - b);
 	const pullRequestNumbersChanged = pullRequestNumbers.length !== previousPullRequestNumbers.length || pullRequestNumbers.some((number, index) => number !== previousPullRequestNumbers[index]);
+	const completedPullRequestCount = pullRequestNumbers.length - openPullRequests.length;
 	groupState.pullRequestNumbers = pullRequestNumbers;
 	if (openPullRequests.length === 0) {
 		for (const timestamp of groupState.reminderTimestamps) await slack.delete(timestamp);
@@ -25345,7 +25346,7 @@ const syncRenovateGroup = async (repository, date, openPullRequests, legacyPullR
 		});
 		return;
 	}
-	const text = groupMessage(repository, date, openPullRequests.length);
+	const text = groupMessage(repository, date, openPullRequests.length, completedPullRequestCount);
 	let timestamp = groupState.timestamp;
 	const newMessage = !timestamp;
 	if (timestamp) await slack.update(timestamp, text);
@@ -25356,7 +25357,7 @@ const syncRenovateGroup = async (repository, date, openPullRequests, legacyPullR
 	}
 	if (!newMessage && pullRequestNumbersChanged) await platform.updateRenovateGroupState(date, groupState);
 	if (postReminder && groupState.reminderTimestamps.length < MAX_REMINDERS) {
-		const reminderTimestamp = requireTimestamp(await slack.reply(reminderMessage(repository, date, openPullRequests.length), timestamp), "Renovate group reminder");
+		const reminderTimestamp = requireTimestamp(await slack.reply(reminderMessage(repository, date, openPullRequests.length, completedPullRequestCount), timestamp), "Renovate group reminder");
 		groupState.reminderTimestamps.push(reminderTimestamp);
 		await platform.updateRenovateGroupState(date, groupState);
 	}
