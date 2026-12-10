@@ -1,6 +1,6 @@
 # Dogfooding
 on:
-  pull_request_target:
+  pull_request: # should be pull_request_target but we need to mod the target in PRs
     types:
       [
         opened,
@@ -16,12 +16,13 @@ on:
   pull_request_review:
     types: [submitted]
   schedule:
-    - cron: "*/5 * * * *" # Every 5 minutes
+    - cron: "*/15 * * * *" # Every 15 minutes
 
 concurrency:
   # Serialize Renovate groups and scheduled reminders to avoid concurrent state updates.
   group: pully-${{ (github.event_name == 'schedule' || startsWith(github.event.pull_request.head.ref, 'renovate/')) && 'renovate' || github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   run_pully:
@@ -31,7 +32,7 @@ jobs:
       contents: write
       pull-requests: read
     steps:
-      - uses: N35N0M/pully@main
+      - uses: N35N0M/pully@8d52d11c48a40c076119ecd55da50c65e641691f
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PULLY_SLACK_CHANNEL: ${{ secrets.PULLY_SLACK_CHANNEL }}
