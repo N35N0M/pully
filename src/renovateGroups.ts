@@ -1,11 +1,11 @@
-export const RENOVATE_BRANCH_PREFIX = "renovate/";
+export const RENOVATE_LABEL = "renovate";
 const MAX_REMINDERS = 5;
 
 export type OpenPullRequest = {
   number: number;
   title: string;
   htmlUrl: string;
-  headRef: string;
+  labels: string[];
   createdAt: string;
   draft: boolean;
 };
@@ -40,7 +40,7 @@ export const getPullRequestDate = (createdAt: string): string => {
 };
 
 export const isRenovatePullRequest = (pullRequest: OpenPullRequest): boolean =>
-  pullRequest.headRef.startsWith(RENOVATE_BRANCH_PREFIX);
+  pullRequest.labels.some((label) => label.toLowerCase() === RENOVATE_LABEL);
 
 export const groupRenovatePullRequests = (
   pullRequests: OpenPullRequest[],
@@ -63,7 +63,7 @@ const getSearchUrl = (repository: string, date: string, openOnly: boolean): stri
   const query = [
     "is:pr",
     ...(openOnly ? ["is:open"] : []),
-    "label:renovate",
+    `label:${RENOVATE_LABEL}`,
     `created:${date}`,
   ].join(" ");
   return `https://github.com/${repository}/pulls?q=${encodeURIComponent(query)}`;

@@ -25273,14 +25273,14 @@ const WIP_DRAFT_TITLE_RE = /^(\[?(WIP|DRAFT)\]?[\s\-:]+)/i;
 const isTitleDraft = (title) => WIP_DRAFT_TITLE_RE.test(title);
 //#endregion
 //#region src/renovateGroups.ts
-const RENOVATE_BRANCH_PREFIX = "renovate/";
+const RENOVATE_LABEL = "renovate";
 const MAX_REMINDERS = 5;
 const getPullRequestDate = (createdAt) => {
 	const timestamp = Date.parse(createdAt);
 	if (Number.isNaN(timestamp)) throw new Error(`Invalid pull request creation date: ${createdAt}`);
 	return new Date(timestamp).toISOString().slice(0, 10);
 };
-const isRenovatePullRequest = (pullRequest) => pullRequest.headRef.startsWith(RENOVATE_BRANCH_PREFIX);
+const isRenovatePullRequest = (pullRequest) => pullRequest.labels.some((label) => label.toLowerCase() === RENOVATE_LABEL);
 const groupRenovatePullRequests = (pullRequests) => {
 	const groups = /* @__PURE__ */ new Map();
 	for (const pullRequest of pullRequests) {
@@ -25297,7 +25297,7 @@ const getSearchUrl = (repository, date, openOnly) => {
 	const query = [
 		"is:pr",
 		...openOnly ? ["is:open"] : [],
-		"label:renovate",
+		`label:${RENOVATE_LABEL}`,
 		`created:${date}`
 	].join(" ");
 	return `https://github.com/${repository}/pulls?q=${encodeURIComponent(query)}`;
@@ -25406,7 +25406,7 @@ const toOpenPullRequest = (pullRequest) => ({
 	number: pullRequest.number,
 	title: pullRequest.title,
 	htmlUrl: pullRequest.html_url,
-	headRef: pullRequest.head.ref,
+	labels: pullRequest.labels.flatMap((label) => label.name ? [label.name] : []),
 	createdAt: pullRequest.created_at,
 	draft: pullRequest.draft
 });
@@ -25818,7 +25818,7 @@ const main = () => {
 					number: pullRequest.number,
 					title: pullRequest.title,
 					htmlUrl: pullRequest.html_url,
-					headRef: pullRequest.head.ref,
+					labels: pullRequest.labels.flatMap((label) => label.name ? [label.name] : []),
 					createdAt: pullRequest.created_at,
 					draft: pullRequest.draft ?? false
 				}));

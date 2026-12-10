@@ -22,7 +22,7 @@ const openPullRequest = {
   number: 1,
   title: "My feature",
   htmlUrl: "https://github.com/owner/repo/pull/1",
-  headRef: "feature/my-feature",
+  labels: [],
   createdAt: "2026-01-01T00:00:00Z",
   draft: false,
 };
@@ -135,7 +135,7 @@ test("does not post individual reminders for Renovate pull requests when groupin
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      listOpenPrs: async () => [{ ...openPullRequest, headRef: "renovate/dependency" }],
+      listOpenPrs: async () => [{ ...openPullRequest, labels: ["renovate"] }],
     }),
     { ...pullyOptions, PULLY_ENABLE_RENOVATE_GROUPING: true },
     async () => {
@@ -152,7 +152,7 @@ test("posts individual reminders for Renovate pull requests when grouping is dis
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      listOpenPrs: async () => [{ ...openPullRequest, headRef: "renovate/dependency" }],
+      listOpenPrs: async () => [{ ...openPullRequest, labels: ["renovate"] }],
     }),
     pullyOptions,
     async () => {

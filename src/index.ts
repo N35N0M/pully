@@ -86,14 +86,14 @@ const toOpenPullRequest = (pullRequest: {
   number: number;
   title: string;
   html_url: string;
-  head: { ref: string };
+  labels: { name: string | null }[];
   created_at: string;
   draft: boolean;
 }): OpenPullRequest => ({
   number: pullRequest.number,
   title: pullRequest.title,
   htmlUrl: pullRequest.html_url,
-  headRef: pullRequest.head.ref,
+  labels: pullRequest.labels.flatMap((label) => (label.name ? [label.name] : [])),
   createdAt: pullRequest.created_at,
   draft: pullRequest.draft,
 });
@@ -826,7 +826,7 @@ const main = () => {
           number: pullRequest.number,
           title: pullRequest.title,
           htmlUrl: pullRequest.html_url,
-          headRef: pullRequest.head.ref,
+          labels: pullRequest.labels.flatMap((label) => (label.name ? [label.name] : [])),
           createdAt: pullRequest.created_at,
           draft: pullRequest.draft ?? false,
         }));

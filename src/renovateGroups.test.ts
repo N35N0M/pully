@@ -10,11 +10,15 @@ import {
   syncRenovateGroup,
 } from "./renovateGroups.ts";
 
-const makePullRequest = (number: number, createdAt: string, headRef: string): OpenPullRequest => ({
+const makePullRequest = (
+  number: number,
+  createdAt: string,
+  labels: string[] = [],
+): OpenPullRequest => ({
   number,
   title: `Update dependency ${number}`,
   htmlUrl: `https://github.com/owner/repo/pull/${number}`,
-  headRef,
+  labels,
   createdAt,
   draft: false,
 });
@@ -69,9 +73,9 @@ const makeSlack = () => {
 
 test("groups Renovate pull requests by their UTC creation date", () => {
   const groups = groupRenovatePullRequests([
-    makePullRequest(1, "2026-12-02T10:00:00Z", "renovate/dependency-1"),
-    makePullRequest(2, "2026-12-03T00:15:00+02:00", "renovate/dependency-2"),
-    makePullRequest(3, "2026-12-02T11:00:00Z", "feature/regular"),
+    makePullRequest(1, "2026-12-02T10:00:00Z", ["renovate"]),
+    makePullRequest(2, "2026-12-03T00:15:00+02:00", ["RENOVATE"]),
+    makePullRequest(3, "2026-12-02T11:00:00Z", ["dependencies"]),
   ]);
 
   assertEquals([...groups.keys()], ["2026-12-02"]);
@@ -92,8 +96,8 @@ test("posts one daily group and a reminder reply for its open pull requests", as
     "owner/repo",
     "2026-12-02",
     [
-      makePullRequest(2, "2026-12-02T10:00:00Z", "renovate/dependency-2"),
-      makePullRequest(1, "2026-12-02T10:00:00Z", "renovate/dependency-1"),
+      makePullRequest(2, "2026-12-02T10:00:00Z", ["renovate"]),
+      makePullRequest(1, "2026-12-02T10:00:00Z", ["renovate"]),
     ],
     [],
     platform.platform,
@@ -130,7 +134,7 @@ test("posts a completed message when no updates remain open", async () => {
     "owner/repo",
     "2026-12-02",
     [],
-    [makePullRequest(3, "2026-12-02T10:00:00Z", "renovate/dependency-3")],
+    [makePullRequest(3, "2026-12-02T10:00:00Z", ["renovate"])],
     platform.platform,
     slack.slack,
     false,
@@ -160,7 +164,7 @@ test("cleans up an existing per-PR post when moving it into a daily group", asyn
   await syncRenovateGroup(
     "owner/repo",
     "2026-12-02",
-    [makePullRequest(1, "2026-12-02T10:00:00Z", "renovate/dependency-1")],
+    [makePullRequest(1, "2026-12-02T10:00:00Z", ["renovate"])],
     [],
     platform.platform,
     slack.slack,
@@ -181,7 +185,7 @@ test("does not post more than five reminders for one group", async () => {
   await syncRenovateGroup(
     "owner/repo",
     "2026-12-02",
-    [makePullRequest(1, "2026-12-02T10:00:00Z", "renovate/dependency-1")],
+    [makePullRequest(1, "2026-12-02T10:00:00Z", ["renovate"])],
     [],
     platform.platform,
     slack.slack,
@@ -200,7 +204,7 @@ test("requires a Slack timestamp before saving a group post", async () => {
     syncRenovateGroup(
       "owner/repo",
       "2026-12-02",
-      [makePullRequest(1, "2026-12-02T10:00:00Z", "renovate/dependency-1")],
+      [makePullRequest(1, "2026-12-02T10:00:00Z", ["renovate"])],
       [],
       platform.platform,
       slack.slack,
