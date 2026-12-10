@@ -26369,11 +26369,11 @@ const REMINDER_MESSAGES = [
 	(mentions) => mentions ? `:code-review: This PR is ready to take out of the oven ${mentions}` : `:chicken: Pretty pretty please with sugar on top?`,
 	(mentions) => mentions ? `:code-review: This PR has been sizzling and is now ready for ${mentions}!` : `:poultry_leg: Final reminder, is the PR stale and should be closed?`
 ];
-const bumpExistingPrsWithoutReview = async (pullyUserConfig, github_adapter, _pully_options, postReply, openPullRequests) => {
+const bumpExistingPrsWithoutReview = async (pullyUserConfig, github_adapter, pully_options, postReply, openPullRequests) => {
 	const pullRequests = openPullRequests ?? await github_adapter.platform_methods.listOpenPrs();
 	for (const pullRequest of pullRequests) {
 		const prNumber = pullRequest.number;
-		if (isRenovatePullRequest(pullRequest)) continue;
+		if (pully_options.PULLY_ENABLE_RENOVATE_GROUPING && isRenovatePullRequest(pullRequest)) continue;
 		if (isTitleDraft(pullRequest.title)) continue;
 		if (pullRequest.draft) continue;
 		if ((await github_adapter.platform_methods.getPrReviews(pullyUserConfig, prNumber)).some((r) => r.state === "approved" || r.state === "requested-changes")) continue;
@@ -26430,7 +26430,7 @@ const handlePullRequestReviewSubmitted = async (pullyUserConfig, payload, github
 	import_core.info("Received a pull request review submitted event");
 	const prData = payload.pull_request;
 	const pullRequest = toOpenPullRequest(prData);
-	if (isRenovatePullRequest(pullRequest)) {
+	if (pully_options.PULLY_ENABLE_RENOVATE_GROUPING && isRenovatePullRequest(pullRequest)) {
 		await syncRenovatePullRequest(pullRequest, prData.state === "open" && !prData.merged_at, github_adapter, pully_options);
 		return;
 	}
@@ -26448,7 +26448,7 @@ const handlePullRequestReviewRequested = async (pullyUserConfig, payload, github
 const handlePullRequestGeneric = async (pullyUserConfig, payload, github_adapter, pully_options) => {
 	const prData = payload.pull_request;
 	const pullRequest = toOpenPullRequest(prData);
-	if (isRenovatePullRequest(pullRequest)) {
+	if (pully_options.PULLY_ENABLE_RENOVATE_GROUPING && isRenovatePullRequest(pullRequest)) {
 		await syncRenovatePullRequest(pullRequest, prData.state === "open" && !prData.merged, github_adapter, pully_options);
 		return;
 	}
@@ -26485,7 +26485,7 @@ const deleteSlackMessages = async (timestamps, pullyOptions) => {
 const handlePullRequestClosed = async (pullyUserConfig, payload, github_adapter, pully_options) => {
 	import_core.info(`Received a pull request closed event for ${payload.pull_request.url}`);
 	const pullRequest = toOpenPullRequest(payload.pull_request);
-	if (isRenovatePullRequest(pullRequest)) {
+	if (pully_options.PULLY_ENABLE_RENOVATE_GROUPING && isRenovatePullRequest(pullRequest)) {
 		await syncRenovatePullRequest(pullRequest, false, github_adapter, pully_options);
 		return;
 	}
@@ -26512,7 +26512,8 @@ const main = () => {
 		PULLY_SLACK_TOKEN,
 		PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE: import_core.getInput("PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE") !== "",
 		PULLY_REVIEW_STATUS_ON_NEW_LINE: import_core.getInput("PULLY_REVIEW_STATUS_ON_NEW_LINE") !== "",
-		PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED: import_core.getInput("PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED") !== ""
+		PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED: import_core.getInput("PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED") !== "",
+		PULLY_ENABLE_RENOVATE_GROUPING: import_core.getBooleanInput("PULLY_ENABLE_RENOVATE_GROUPING")
 	};
 	const ensurePullyStateBranch = async (octokit) => {
 		try {
@@ -26849,7 +26850,7 @@ const main = () => {
 			await bumpExistingPrsWithoutReview(repoData, githubAdapter, pullyOptions, async (message, threadTs) => {
 				return chatPostMessageInThread(pullyOptions.PULLY_SLACK_TOKEN, pullyOptions.PULLY_SLACK_CHANNEL, message, threadTs);
 			}, openPullRequests);
-			for (const [date, pullRequests] of groupRenovatePullRequests(openPullRequests)) await syncRenovateGroup(date, pullRequests, [], githubAdapter.platform_methods, createRenovateSlackMethods(pullyOptions), true);
+			if (pullyOptions.PULLY_ENABLE_RENOVATE_GROUPING) for (const [date, pullRequests] of groupRenovatePullRequests(openPullRequests)) await syncRenovateGroup(date, pullRequests, [], githubAdapter.platform_methods, createRenovateSlackMethods(pullyOptions), true);
 			return;
 		}
 		const getEventData = () => {

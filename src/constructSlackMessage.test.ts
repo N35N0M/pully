@@ -15,6 +15,7 @@ const pullyOptions: PullyOptions = {
   PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE: false,
   PULLY_REVIEW_STATUS_ON_NEW_LINE: false,
   PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED: false,
+  PULLY_ENABLE_RENOVATE_GROUPING: false,
 };
 
 const makeAdapter = (): GithubAdapter => ({

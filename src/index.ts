@@ -158,7 +158,7 @@ const handlePullRequestReviewSubmitted = async (
 
   const prData = payload.pull_request;
   const pullRequest = toOpenPullRequest(prData);
-  if (isRenovatePullRequest(pullRequest)) {
+  if (pully_options.PULLY_ENABLE_RENOVATE_GROUPING && isRenovatePullRequest(pullRequest)) {
     await syncRenovatePullRequest(
       pullRequest,
       prData.state === "open" && !prData.merged_at,
@@ -231,7 +231,7 @@ const handlePullRequestGeneric = async (
 ) => {
   const prData = payload.pull_request;
   const pullRequest = toOpenPullRequest(prData);
-  if (isRenovatePullRequest(pullRequest)) {
+  if (pully_options.PULLY_ENABLE_RENOVATE_GROUPING && isRenovatePullRequest(pullRequest)) {
     await syncRenovatePullRequest(
       pullRequest,
       prData.state === "open" && !prData.merged,
@@ -341,7 +341,7 @@ const handlePullRequestClosed = async (
 ) => {
   core.info(`Received a pull request closed event for ${payload.pull_request.url}`);
   const pullRequest = toOpenPullRequest(payload.pull_request);
-  if (isRenovatePullRequest(pullRequest)) {
+  if (pully_options.PULLY_ENABLE_RENOVATE_GROUPING && isRenovatePullRequest(pullRequest)) {
     await syncRenovatePullRequest(pullRequest, false, github_adapter, pully_options);
     return;
   }
@@ -446,6 +446,7 @@ const main = () => {
       core.getInput("PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE") !== "",
     PULLY_REVIEW_STATUS_ON_NEW_LINE: core.getInput("PULLY_REVIEW_STATUS_ON_NEW_LINE") !== "",
     PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED: core.getInput("PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED") !== "",
+    PULLY_ENABLE_RENOVATE_GROUPING: core.getBooleanInput("PULLY_ENABLE_RENOVATE_GROUPING"),
   };
 
   const ensurePullyStateBranch = async (octokit: Octokit) => {
@@ -869,15 +870,17 @@ const main = () => {
         },
         openPullRequests,
       );
-      for (const [date, pullRequests] of groupRenovatePullRequests(openPullRequests)) {
-        await syncRenovateGroup(
-          date,
-          pullRequests,
-          [],
-          githubAdapter.platform_methods,
-          createRenovateSlackMethods(pullyOptions),
-          true,
-        );
+      if (pullyOptions.PULLY_ENABLE_RENOVATE_GROUPING) {
+        for (const [date, pullRequests] of groupRenovatePullRequests(openPullRequests)) {
+          await syncRenovateGroup(
+            date,
+            pullRequests,
+            [],
+            githubAdapter.platform_methods,
+            createRenovateSlackMethods(pullyOptions),
+            true,
+          );
+        }
       }
       return;
     }

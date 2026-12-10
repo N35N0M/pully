@@ -40,3 +40,4 @@ jobs:
           PR_DESCRIPTION_CONTENT_LENGTH: 100
           PULLY_REVIEW_STATUS_ON_NEW_LINE: "such align wow"
           PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED: ":bongocat:"
+          PULLY_ENABLE_RENOVATE_GROUPING: "true"

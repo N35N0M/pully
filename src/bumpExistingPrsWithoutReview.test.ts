@@ -14,6 +14,7 @@ const pullyOptions: PullyOptions = {
   PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE: false,
   PULLY_REVIEW_STATUS_ON_NEW_LINE: false,
   PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED: false,
+  PULLY_ENABLE_RENOVATE_GROUPING: false,
 };
 
 const yesterdayTs = `${Math.floor((Date.now() - 86_400_000) / 1000)}.000000`;
@@ -129,7 +130,24 @@ test("skips PR with no existing slack message", async () => {
   assertEquals(posted, false);
 });
 
-test("does not post individual reminders for Renovate pull requests", async () => {
+test("does not post individual reminders for Renovate pull requests when grouping is enabled", async () => {
+  let posted = false;
+  await bumpExistingPrsWithoutReview(
+    pullyData,
+    makeAdapter({
+      listOpenPrs: async () => [{ ...openPullRequest, headRef: "renovate/dependency" }],
+    }),
+    { ...pullyOptions, PULLY_ENABLE_RENOVATE_GROUPING: true },
+    async () => {
+      posted = true;
+      return undefined;
+    },
+  );
+
+  assertEquals(posted, false);
+});
+
+test("posts individual reminders for Renovate pull requests when grouping is disabled", async () => {
   let posted = false;
   await bumpExistingPrsWithoutReview(
     pullyData,
@@ -139,11 +157,11 @@ test("does not post individual reminders for Renovate pull requests", async () =
     pullyOptions,
     async () => {
       posted = true;
-      return undefined;
+      return "reply.ts";
     },
   );
 
-  assertEquals(posted, false);
+  assertEquals(posted, true);
 });
 
 test("skips PR when 5 reminders already sent", async () => {

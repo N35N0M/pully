@@ -30,7 +30,7 @@ export const REMINDER_MESSAGES: Array<(mentions?: string) => string> = [
 export const bumpExistingPrsWithoutReview = async (
   pullyUserConfig: PullyData,
   github_adapter: GithubAdapter,
-  _pully_options: PullyOptions,
+  pully_options: PullyOptions,
   postReply: (message: string, threadTs: string) => Promise<string | undefined>,
   openPullRequests?: OpenPullRequest[],
 ) => {
@@ -38,7 +38,9 @@ export const bumpExistingPrsWithoutReview = async (
 
   for (const pullRequest of pullRequests) {
     const prNumber = pullRequest.number;
-    if (isRenovatePullRequest(pullRequest)) continue;
+    if (pully_options.PULLY_ENABLE_RENOVATE_GROUPING && isRenovatePullRequest(pullRequest)) {
+      continue;
+    }
     if (isTitleDraft(pullRequest.title)) continue;
     if (pullRequest.draft) continue;
 
