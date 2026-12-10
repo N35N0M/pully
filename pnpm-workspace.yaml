@@ -1,4 +1,4 @@
 allowBuilds:
   esbuild: false
 minimumReleaseAgeExclude:
-  - '@types/node@26.6.12'
+  - "@types/node@26.6.12"
