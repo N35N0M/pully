@@ -19,7 +19,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "package": "rolldown --config rollup.config.ts",
+    "package": "pnpm run build && rolldown --config rollup.config.ts",
     "package:watch": "rolldown --config rollup.config.ts --watch",
     "test": "tsx --test src/*.test.ts",
     "format": "oxfmt --write \"src/**/*.ts\" \"*.{json,ts,yml,yaml,md}\" \".github/**/*.yml\"",
@@ -33,6 +33,7 @@
     "typescript": "^6.0.3"
   },
   "devDependencies": {
+    "@octokit/webhooks-types": "7.6.1",
     "@types/node": "26.6.12",
     "oxfmt": "0.82.0",
     "tsx": "^4.20.5"
