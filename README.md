@@ -1,5 +1,6 @@
 - [Pully](#pully)
   - [Getting started](#getting-started)
+  - [Renovate PR grouping](#renovate-pr-grouping)
   - [Core design guidelines](#core-design-guidelines)
   - [Future ideas](#future-ideas)
   - [Ideas tested but not working](#ideas-tested-but-not-working)
@@ -66,6 +67,23 @@ write/update permission does not imply read rights).
    https://github.com/N35N0M/pully/tags
 7. Create a new PR, the pully github action should run when you create the PR
    and post to your slack channel.
+
+## Renovate PR grouping
+
+Renovate PR grouping is opt-in. Add `PULLY_ENABLE_RENOVATE_GROUPING: "true"` to
+the action's `with` section to post one Slack message per creation date, with
+grouped reminders and a completion message when all updates are addressed.
+
+The GitHub search links in these messages filter by the `renovate` label, so
+Renovate must apply that label to its PRs. Add the `labels` option to your
+`renovate.json` (or add it to your existing Renovate configuration):
+
+```json
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "labels": ["renovate"]
+}
+```
 
 ## Core design guidelines
 

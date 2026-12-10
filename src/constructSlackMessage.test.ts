@@ -15,6 +15,7 @@ const pullyOptions: PullyOptions = {
   PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE: false,
   PULLY_REVIEW_STATUS_ON_NEW_LINE: false,
   PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED: false,
+  PULLY_ENABLE_RENOVATE_GROUPING: false,
 };
 
 const makeAdapter = (): GithubAdapter => ({
@@ -22,7 +23,6 @@ const makeAdapter = (): GithubAdapter => ({
   GITHUB_REPOSITORY: "repo",
   GITHUB_REPOSITORY_OWNER: "owner",
   platform_methods: {
-    getPrTitle: async () => "My feature",
     getPrReviews: async () => [],
     getReviewsRequestedForPr: async () => [],
     getExistingMessageTimestamp: async () => undefined,
@@ -30,9 +30,11 @@ const makeAdapter = (): GithubAdapter => ({
     addReminderTimestampForPr: async () => {},
     getReminderTimestampsForPr: async () => [],
     clearReminderTimestampsForPr: async () => {},
+    clearSlackMessageForPr: async () => {},
+    getRenovateGroupState: async () => ({ reminderTimestamps: [] }),
+    updateRenovateGroupState: async () => {},
     listOpenPrs: async () => [],
     loadPullyUserConfig: async () => pullyData,
-    isPrDraft: () => Promise.resolve(true),
   },
 });
 

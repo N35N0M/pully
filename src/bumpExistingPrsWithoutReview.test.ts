@@ -14,9 +14,18 @@ const pullyOptions: PullyOptions = {
   PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE: false,
   PULLY_REVIEW_STATUS_ON_NEW_LINE: false,
   PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED: false,
+  PULLY_ENABLE_RENOVATE_GROUPING: false,
 };
 
 const yesterdayTs = `${Math.floor((Date.now() - 86_400_000) / 1000)}.000000`;
+const openPullRequest = {
+  number: 1,
+  title: "My feature",
+  htmlUrl: "https://github.com/owner/repo/pull/1",
+  labels: [],
+  createdAt: "2026-01-01T00:00:00Z",
+  draft: false,
+};
 
 const makeAdapter = (
   overrides: Partial<GithubAdapter["platform_methods"]> = {},
@@ -25,17 +34,18 @@ const makeAdapter = (
   GITHUB_REPOSITORY: "repo",
   GITHUB_REPOSITORY_OWNER: "owner",
   platform_methods: {
-    listOpenPrs: async () => [1],
-    getPrTitle: async () => "My feature",
+    listOpenPrs: async () => [openPullRequest],
     getPrReviews: async () => [],
     getReviewsRequestedForPr: async () => [],
     getExistingMessageTimestamp: async () => "1000000000.000000",
     getReminderTimestampsForPr: async () => [],
     addReminderTimestampForPr: async () => {},
     clearReminderTimestampsForPr: async () => {},
+    clearSlackMessageForPr: async () => {},
+    getRenovateGroupState: async () => ({ reminderTimestamps: [] }),
+    updateRenovateGroupState: async () => {},
     updateSlackMessageTimestampForPr: async () => undefined,
     loadPullyUserConfig: async () => pullyData,
-    isPrDraft: () => Promise.resolve(false),
     ...overrides,
   },
 });
@@ -45,7 +55,7 @@ test("skips PR with a WIP title", async () => {
   await bumpExistingPrsWithoutReview(
     pullyData,
     makeAdapter({
-      getPrTitle: async () => "WIP: my feature",
+      listOpenPrs: async () => [{ ...openPullRequest, title: "WIP: my feature" }],
     }),
     pullyOptions,
     async () => {
@@ -118,6 +128,40 @@ test("skips PR with no existing slack message", async () => {
   );
 
   assertEquals(posted, false);
+});
+
+test("does not post individual reminders for Renovate pull requests when grouping is enabled", async () => {
+  let posted = false;
+  await bumpExistingPrsWithoutReview(
+    pullyData,
+    makeAdapter({
+      listOpenPrs: async () => [{ ...openPullRequest, labels: ["renovate"] }],
+    }),
+    { ...pullyOptions, PULLY_ENABLE_RENOVATE_GROUPING: true },
+    async () => {
+      posted = true;
+      return undefined;
+    },
+  );
+
+  assertEquals(posted, false);
+});
+
+test("posts individual reminders for Renovate pull requests when grouping is disabled", async () => {
+  let posted = false;
+  await bumpExistingPrsWithoutReview(
+    pullyData,
+    makeAdapter({
+      listOpenPrs: async () => [{ ...openPullRequest, labels: ["renovate"] }],
+    }),
+    pullyOptions,
+    async () => {
+      posted = true;
+      return "reply.ts";
+    },
+  );
+
+  assertEquals(posted, true);
 });
 
 test("skips PR when 5 reminders already sent", async () => {

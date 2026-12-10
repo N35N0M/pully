@@ -1,6 +1,6 @@
 # Dogfooding
 on:
-  pull_request_target:
+  pull_request: # should be pull_request_target but we need to mod the target in PRs
     types:
       [
         opened,
@@ -16,13 +16,13 @@ on:
   pull_request_review:
     types: [submitted]
   schedule:
-    - cron: "*/5 * * * *" # Every 5 minutes
+    - cron: "*/15 * * * *" # Every 15 minutes
 
 concurrency:
-  group: pully-${{github.event.pull_request.number}}
-    Github concurrency lacks some important functionality (max 1 pending job in the group is allowed)
-    So we just have to cancel old jobs and let the latest job for a PR do the heavy lifting
-  cancel-in-progress: true
+  # Serialize Renovate groups and scheduled reminders to avoid concurrent state updates.
+  group: pully-${{ (github.event_name == 'schedule' || startsWith(github.event.pull_request.head.ref, 'renovate/')) && 'renovate' || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   run_pully:
@@ -32,7 +32,7 @@ jobs:
       contents: write
       pull-requests: read
     steps:
-      - uses: N35N0M/pully@main
+      - uses: N35N0M/pully@7c7922ff43da1e6ca352eaf250b02942871ab281
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PULLY_SLACK_CHANNEL: ${{ secrets.PULLY_SLACK_CHANNEL }}
@@ -41,3 +41,4 @@ jobs:
           PR_DESCRIPTION_CONTENT_LENGTH: 100
           PULLY_REVIEW_STATUS_ON_NEW_LINE: "such align wow"
           PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED: ":bongocat:"
+          PULLY_ENABLE_RENOVATE_GROUPING: "true"

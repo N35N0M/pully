@@ -2,6 +2,7 @@ import { GithubAdapter } from "./GithubAdapter.ts";
 import { PullyData } from "./PullyData.ts";
 import { PullyOptions } from "./PullyOptions.ts";
 import { isTitleDraft } from "./isTitleDraft.ts";
+import { isRenovatePullRequest, OpenPullRequest } from "./renovateGroups.ts";
 
 export const REMINDER_MESSAGES: Array<(mentions?: string) => string> = [
   (mentions) =>
@@ -29,15 +30,19 @@ export const REMINDER_MESSAGES: Array<(mentions?: string) => string> = [
 export const bumpExistingPrsWithoutReview = async (
   pullyUserConfig: PullyData,
   github_adapter: GithubAdapter,
-  _pully_options: PullyOptions,
+  pully_options: PullyOptions,
   postReply: (message: string, threadTs: string) => Promise<string | undefined>,
+  openPullRequests?: OpenPullRequest[],
 ) => {
-  const openPrNumbers = await github_adapter.platform_methods.listOpenPrs();
+  const pullRequests = openPullRequests ?? (await github_adapter.platform_methods.listOpenPrs());
 
-  for (const prNumber of openPrNumbers) {
-    const title = await github_adapter.platform_methods.getPrTitle(prNumber);
-    if (isTitleDraft(title)) continue;
-    if (await github_adapter.platform_methods.isPrDraft(prNumber)) continue;
+  for (const pullRequest of pullRequests) {
+    const prNumber = pullRequest.number;
+    if (pully_options.PULLY_ENABLE_RENOVATE_GROUPING && isRenovatePullRequest(pullRequest)) {
+      continue;
+    }
+    if (isTitleDraft(pullRequest.title)) continue;
+    if (pullRequest.draft) continue;
 
     const reviews = await github_adapter.platform_methods.getPrReviews(pullyUserConfig, prNumber);
     const hasSignificantReview = reviews.some(

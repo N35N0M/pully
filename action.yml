@@ -28,6 +28,10 @@ inputs:
   PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED:
     description: If set to any value that is not the empty string, it will hide review statuses when the PR is merged or closed
     required: false
+  PULLY_ENABLE_RENOVATE_GROUPING:
+    description: Set to true to group Renovate pull requests in Slack and send grouped reminders instead of individual PR messages and reminders. Renovate must apply the renovate label for the linked GitHub search to work.
+    required: false
+    default: "false"
 
 runs:
   using: "node24"
