@@ -96,6 +96,7 @@ export const syncRenovateGroup = async (
   platform: RenovateGroupPlatform,
   slack: RenovateSlackMethods,
   postReminder: boolean,
+  removedPullRequestNumbers: number[] = [],
 ): Promise<void> => {
   const uniqueLegacyPullRequests = new Map<number, OpenPullRequest>();
   for (const pullRequest of [...openPullRequests, ...legacyPullRequests]) {
@@ -116,11 +117,16 @@ export const syncRenovateGroup = async (
 
   const groupState = await platform.getRenovateGroupState(date);
   const previousPullRequestNumbers = groupState.pullRequestNumbers ?? [];
+  const removedNumbers = new Set(removedPullRequestNumbers);
   const pullRequestNumbers = [
     ...new Set([
-      ...previousPullRequestNumbers,
-      ...openPullRequests.map((pullRequest) => pullRequest.number),
-      ...legacyPullRequests.map((pullRequest) => pullRequest.number),
+      ...previousPullRequestNumbers.filter((number) => !removedNumbers.has(number)),
+      ...openPullRequests
+        .map((pullRequest) => pullRequest.number)
+        .filter((number) => !removedNumbers.has(number)),
+      ...legacyPullRequests
+        .map((pullRequest) => pullRequest.number)
+        .filter((number) => !removedNumbers.has(number)),
     ]),
   ].sort((a, b) => a - b);
   const pullRequestNumbersChanged =
@@ -131,16 +137,26 @@ export const syncRenovateGroup = async (
   if (openPullRequests.length === 0) {
     for (const timestamp of groupState.reminderTimestamps) await slack.delete(timestamp);
     if (groupState.timestamp) {
-      await slack.update(
-        groupState.timestamp,
-        completedMessage(repository, date, pullRequestNumbers.length),
-      );
+      if (removedNumbers.size > 0) {
+        await slack.delete(groupState.timestamp);
+      } else {
+        await slack.update(
+          groupState.timestamp,
+          completedMessage(repository, date, pullRequestNumbers.length),
+        );
+      }
     }
-    if (groupState.timestamp || groupState.reminderTimestamps.length > 0) {
-      await platform.updateRenovateGroupState(date, {
-        ...groupState,
-        reminderTimestamps: [],
-      });
+    if (
+      groupState.timestamp ||
+      groupState.reminderTimestamps.length > 0 ||
+      pullRequestNumbersChanged
+    ) {
+      await platform.updateRenovateGroupState(
+        date,
+        removedNumbers.size > 0
+          ? { reminderTimestamps: [], pullRequestNumbers: [] }
+          : { ...groupState, reminderTimestamps: [] },
+      );
     }
     return;
   }

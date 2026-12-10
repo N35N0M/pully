@@ -156,6 +156,33 @@ test("posts a completed message when no updates remain open", async () => {
   assertEquals(platform.clearedPullRequests, []);
 });
 
+test("deletes the daily message when its last PR loses the Renovate label", async () => {
+  const platform = makePlatform({
+    timestamp: "root-ts",
+    reminderTimestamps: ["reminder-1"],
+    pullRequestNumbers: [1],
+  });
+  const slack = makeSlack();
+
+  await syncRenovateGroup(
+    "owner/repo",
+    "2026-12-02",
+    [],
+    [makePullRequest(1, "2026-12-02T10:00:00Z")],
+    platform.platform,
+    slack.slack,
+    false,
+    [1],
+  );
+
+  assertEquals(slack.deleted, ["reminder-1", "root-ts"]);
+  assertEquals(slack.updated, []);
+  assertEquals(platform.getState(), {
+    reminderTimestamps: [],
+    pullRequestNumbers: [],
+  });
+});
+
 test("cleans up an existing per-PR post when moving it into a daily group", async () => {
   const platform = makePlatform();
   platform.platform.getExistingMessageTimestamp = async () => "old-root";
