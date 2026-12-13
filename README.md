@@ -1,5 +1,6 @@
 - [Pully](#pully)
   - [Getting started](#getting-started)
+  - [Action inputs](#action-inputs)
   - [Renovate PR grouping](#renovate-pr-grouping)
 
 # Pully
@@ -19,7 +20,19 @@ forcepushed in the future, and is not meant as a complete record. This is to
 avoid needing to have readpermissions for slack channels (TODO: verify that
 write/update permission does not imply read rights).
 
-TODO: Describe the options? Show sample messages?
+## Action inputs
+
+| Input                                          | Required | Default  | Description                                                                                                                                                                                        |
+| ---------------------------------------------- | -------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GITHUB_TOKEN`                                 | Yes      | —        | GitHub token with repository read/write permissions for Pully state.                                                                                                                               |
+| `PULLY_SLACK_CHANNEL`                          | Yes      | —        | ID of the Slack channel where Pully posts.                                                                                                                                                         |
+| `PULLY_SLACK_TOKEN`                            | Yes      | —        | Slack token with `chat:write` access to the channel.                                                                                                                                               |
+| `POST_INITIAL_DRAFT`                           | No       | Disabled | Set to a non-empty value to post when a PR is first opened as a draft.                                                                                                                             |
+| `PULLY_HIDE_REPOSITORY_OWNER_IN_SLACK_MESSAGE` | No       | Disabled | Set to a non-empty value to omit the repository owner from Slack messages.                                                                                                                         |
+| `PULLY_REVIEW_STATUS_ON_NEW_LINE`              | No       | Disabled | Set to a non-empty value to put review status on a second line.                                                                                                                                    |
+| `PR_DESCRIPTION_CONTENT_LENGTH`                | No       | `100`    | Maximum length of the message content before the review status.                                                                                                                                    |
+| `PULLY_HIDE_REVIEWS_WHEN_PR_CLOSED`            | No       | Disabled | Set to a non-empty value to hide review statuses on closed or merged PRs.                                                                                                                          |
+| `PULLY_ENABLE_RENOVATE_GROUPING`               | No       | `false`  | Set to `"true"` to group Renovate PRs and send grouped reminders. Renovate must apply the `renovate` label for the GitHub search links to work; see [Renovate PR grouping](#renovate-pr-grouping). |
 
 ## Getting started
 
