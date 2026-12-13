@@ -108,13 +108,13 @@ test("posts one daily group and a reminder reply for its open pull requests", as
   assertEquals(slack.posted.length, 1);
   assertEquals(
     slack.posted[0],
-    ":robot_face: <https://github.com/owner/repo/pulls?q=is%3Apr%20is%3Aopen%20label%3Arenovate%20created%3A2026-12-02|repo> Renovate has 2 open updates created 02.12.26",
+    ":robot_face: <https://github.com/owner/repo/pulls?q=is%3Apr%20is%3Aopen%20label%3Arenovate%20created%3A2026-12-02|repo> Renovate has 2 open updates created 02.12.26 (0 completed PRs)",
   );
   assertEquals(slack.replied.length, 1);
   assertEquals(slack.replied[0].timestamp, "root-ts");
   assertEquals(
     slack.replied[0].message,
-    ":rowboat: <https://github.com/owner/repo/pulls?q=is%3Apr%20is%3Aopen%20label%3Arenovate%20created%3A2026-12-02|repo> There are still 2 Renovate updates from 02.12.2026 waiting to be addressed!",
+    ":rowboat: <https://github.com/owner/repo/pulls?q=is%3Apr%20is%3Aopen%20label%3Arenovate%20created%3A2026-12-02|repo> There are still 2 Renovate updates from 02.12.2026 waiting to be addressed (0 completed PRs)!",
   );
   assertEquals(platform.getState(), {
     timestamp: "root-ts",
@@ -145,7 +145,7 @@ test("posts a completed message when no updates remain open", async () => {
     {
       timestamp: "root-ts",
       message:
-        ":sparkles: ~<https://github.com/owner/repo/pulls?q=is%3Apr%20label%3Arenovate%20created%3A2026-12-02|repo> All 3 Renovate updates created 02.12.26 have been addressed~ :sparkles:",
+        ":sparkles: ~<https://github.com/owner/repo/pulls?q=is%3Apr%20label%3Arenovate%20created%3A2026-12-02|repo> All 3 Renovate updates created 02.12.26 have been addressed (3 completed PRs)~ :sparkles:",
     },
   ]);
   assertEquals(platform.getState(), {
@@ -154,6 +154,34 @@ test("posts a completed message when no updates remain open", async () => {
     pullRequestNumbers: [1, 2, 3],
   });
   assertEquals(platform.clearedPullRequests, []);
+});
+
+test("shows completed PR count while grouped Renovate updates remain open", async () => {
+  const platform = makePlatform({
+    timestamp: "root-ts",
+    reminderTimestamps: [],
+    pullRequestNumbers: [1],
+  });
+  const slack = makeSlack();
+
+  await syncRenovateGroup(
+    "owner/repo",
+    "2026-12-02",
+    [makePullRequest(2, "2026-12-02T10:00:00Z", ["renovate"])],
+    [makePullRequest(1, "2026-12-02T10:00:00Z", ["renovate"])],
+    platform.platform,
+    slack.slack,
+    true,
+  );
+
+  assertEquals(
+    slack.updated[0].message,
+    ":robot_face: <https://github.com/owner/repo/pulls?q=is%3Apr%20is%3Aopen%20label%3Arenovate%20created%3A2026-12-02|repo> Renovate has 1 open update created 02.12.26 (1 completed PR)",
+  );
+  assertEquals(
+    slack.replied[0].message,
+    ":rowboat: <https://github.com/owner/repo/pulls?q=is%3Apr%20is%3Aopen%20label%3Arenovate%20created%3A2026-12-02|repo> There are still 1 Renovate update from 02.12.2026 waiting to be addressed (1 completed PR)!",
+  );
 });
 
 test("deletes the daily message when its last PR loses the Renovate label", async () => {
@@ -200,7 +228,7 @@ test("cleans up an existing per-PR post when moving it into a daily group", asyn
 
   assertEquals(slack.deleted, ["old-reminder", "old-root"]);
   assertEquals(platform.clearedPullRequests, [1]);
-  ok(slack.posted[0].includes("Renovate has 1 open update created 02.12.26"));
+  ok(slack.posted[0].includes("Renovate has 1 open update created 02.12.26 (0 completed PRs)"));
 });
 
 test("does not post more than five reminders for one group", async () => {
